@@ -1,0 +1,42 @@
+.scene-viewport {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+}
+
+.scene-viewport canvas {
+  cursor: grab;
+  outline: none;
+}
+
+.scene-viewport canvas:active {
+  cursor: grabbing;
+}
+
+.scene-viewport > div:focus-visible {
+  outline: 2px solid #c5b2fc;
+  outline-offset: -3px;
+}
+
+.viewport-message {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 0.45rem;
+  padding: 1.5rem;
+  text-align: center;
+  pointer-events: none;
+  color: #f1eff9;
+}
+
+.viewport-message strong {
+  font-size: 1rem;
+  font-weight: 550;
+}
+
+.viewport-message span {
+  color: #bab2ce;
+  font-size: 0.825rem;
+}

@@ -1,0 +1,46 @@
+.living-aurora {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  isolation: isolate;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 77% 49%, #181023 0%, transparent 64%),
+    radial-gradient(ellipse at 16% 43%, #101127 0%, transparent 54%),
+    linear-gradient(180deg, #0b0a14 0%, #080913 49%, #07070d 100%);
+}
+
+.living-aurora__light {
+  position: absolute;
+  inset: -15% -12%;
+  background:
+    radial-gradient(ellipse 29% 5% at 69% 36%, rgb(169 115 237 / 32%), transparent),
+    radial-gradient(ellipse 35% 13% at 73% 40%, rgb(103 45 208 / 46%), transparent),
+    radial-gradient(ellipse 31% 16% at 91% 48%, rgb(57 54 181 / 36%), transparent),
+    radial-gradient(ellipse 39% 16% at 34% 43%, rgb(44 51 142 / 26%), transparent),
+    radial-gradient(ellipse 19% 7% at 88% 34%, rgb(165 54 151 / 15%), transparent);
+  transform: translate3d(0, 0, 0) rotate(-9deg);
+  animation: aurora-drift 105s ease-in-out infinite alternate;
+}
+
+.living-aurora::after {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgb(7 7 13 / 27%), transparent 25%, transparent 57%, rgb(7 7 13 / 52%)),
+    radial-gradient(ellipse at 55% 43%, transparent 45%, rgb(7 7 13 / 49%));
+  content: '';
+}
+
+@keyframes aurora-drift {
+  to {
+    transform: translate3d(-2%, 1%, 0) rotate(-7deg) scale(1.03);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .living-aurora__light {
+    animation: none;
+  }
+}
