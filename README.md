@@ -22,6 +22,20 @@ npm run preview
 
 Vitest runs once under `npm test`. The production build is written to `dist/`. The preview command serves that build locally.
 
+## Reality Compiler v0.1
+
+Type a description in the top-center bar on Home or in the editor and press Enter. The compiler runs locally. Photo and microphone controls are placeholders.
+
+Try these instructions in order.
+
+1. Create a 5 × 4 metre bedroom with a wooden bed, two windows, a white desk and a chair beside the desk.
+2. Make the desk blue.
+3. Set the desk width to 110 cm.
+4. Move the chair forward 50 cm.
+5. Set the number of chairs to 2.
+
+A new description replaces the working scene. Start with “add” to extend it. Each successful edit is one undo step. See the [compiler interface and supported grammar](src/core/compiler/README.md) for limits, units and provider integration.
+
 ## Use the workspace
 
 From Home, open the current scene, choose an editable template, create a scene with starting shapes, or import a scene JSON file. The browser keeps one working scene. Export before switching to keep a separate copy. Select the Souvix wordmark to return home.
@@ -29,7 +43,7 @@ From Home, open the current scene, choose an editable template, create a scene w
 | Task | Control |
 | --- | --- |
 | Add a shape | Drag a shape from World Explorer onto the grid or click it to add. |
-| Move an object | In Move mode drag on the grid, or hold Shift while dragging to lift. Drag an Explorer row by its dotted grip to reposition it. |
+| Move an object | Drag an object in Move mode to travel along the floor. Select Lift and drag up or down to move along Y, or hold Shift while dragging in Move mode. Drag an Explorer row by its dotted grip to reposition it. |
 | Rotate or scale | Choose Rotate or Scale in the toolbar, then drag an object. Escape cancels an active viewport drag. |
 | Set a material color | Drop a swatch onto a shape or click one to color the selection. |
 | Adjust an axis | Drag the X, Y or Z label horizontally in the Inspector. |
@@ -55,6 +69,7 @@ The scene object is the persistent data model. Editor actions update that model,
 | Location | Responsibility |
 | --- | --- |
 | `src/core/scene/` | Versioned types, runtime validation, immutable transform updates, JSON import and export |
+| `src/core/compiler/` | English interpretation, validated specifications, layout, parametric builders and scene compilation |
 | `src/core/state/` | Editor actions and state history |
 | `src/scenes/` | Deterministic starter scene |
 | `src/features/viewport/` | React Three Fiber and Drei rendering, hierarchy, selection and camera controls |
