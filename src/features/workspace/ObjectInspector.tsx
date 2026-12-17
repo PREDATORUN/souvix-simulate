@@ -136,7 +136,7 @@ export function ObjectInspector({ tools, object, onTransform }: ObjectInspectorP
           <button className="tool-button" title="Duplicate object" aria-label="Duplicate object"
             onClick={() => {
               const [x, y, z] = object.transform.position
-              tools.add({ ...object, name: label }, [x + object.transform.scale[0] + 0.3, y, z])
+              tools.add({ ...object, name: object.metadata?.generatedKind ? object.name.replace(/ [0-9]+$/, '') : label }, [x + object.transform.scale[0] + 0.3, y, z])
             }}><Copy size={16} /></button>
           <button className="tool-button" title="Delete object and children" aria-label="Delete object and children"
             onClick={() => tools.remove(object.id)}><Trash2 size={16} /></button>

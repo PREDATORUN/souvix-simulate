@@ -1,5 +1,5 @@
 import {
-  Check, ChevronLeft, Move, Rotate3D, Scaling, Download, Hand, Layers3, Maximize2, Minimize2, Mouse, PanelLeftClose,
+  Check, ChevronLeft, MoveVertical, Move, Rotate3D, Scaling, Download, Hand, Layers3, Maximize2, Minimize2, Mouse, PanelLeftClose,
   PanelLeftOpen, PanelRightClose, PanelRightOpen, Redo2, RotateCcw, ScanLine,
   SlidersHorizontal, TriangleAlert, Undo2, Upload,
 } from 'lucide-react'
@@ -8,11 +8,13 @@ import type { ReactNode } from 'react'
 import type { Scene, TransformKind } from '../../core/scene'
 import type { SceneTools } from './useSceneTools'
 import { Atmosphere } from '../atmosphere/Atmosphere'
+import { RealityBar } from './RealityBar'
 import { ObjectInspector } from './ObjectInspector'
 import { WorldExplorer } from './WorldExplorer'
 import '../../styles/workspace.css'
 
 interface WorkspaceProps {
+  onCompile: (text: string) => boolean
   tools: SceneTools
   scene: Scene
   selectedId: string | null
@@ -112,7 +114,7 @@ function WorkspacePanel({ side, id, label, expanded, onToggle, children }: Works
 }
 
 export function Workspace({
-  tools, scene, selectedId, onSelect, onTransform, onResetCamera, onResetScene, onUndo,
+  onCompile, tools, scene, selectedId, onSelect, onTransform, onResetCamera, onResetScene, onUndo,
   onRedo, canUndo, canRedo, onExport, onImport, saveStatus, notice, children,
 }: WorkspaceProps) {
   const [leftOpen, setLeftOpen] = useState(true)
@@ -183,6 +185,7 @@ export function Workspace({
       <main className="workspace-stage" aria-label="Simulation workspace">
         <Atmosphere />
         <div className="viewport" data-testid="viewport">{children}</div>
+        {!focusMode && !(isCompact && compactPanel) && <RealityBar onCompile={onCompile} />}
         <div className="panel-layer" inert={focusMode}>
           <WorkspacePanel side="left" id="world-explorer" label="World Explorer"
             expanded={isCompact ? compactPanel === 'left' : leftOpen}
@@ -214,6 +217,7 @@ export function Workspace({
             <span className="toolbar-separator" aria-hidden="true" />
             {([
               ['position', 'Move', Move],
+              ['lift', 'Lift', MoveVertical],
               ['rotation', 'Rotate', Rotate3D],
               ['scale', 'Scale', Scaling],
             ] as const).map(([mode, label, Icon]) => (
@@ -236,7 +240,7 @@ export function Workspace({
       <footer className="workspace-footer">
         <span className="projection-label">Perspective</span>
         <div className="viewport-help" aria-label="Camera controls">
-          <span className="mouse-hints"><Mouse size={13} aria-hidden="true" /> Drag objects to edit <b>·</b> Shift + drag to lift <b>·</b> Drag background to orbit <b>·</b> Scroll to zoom</span>
+          <span className="mouse-hints"><Mouse size={13} aria-hidden="true" /> Drag objects to edit <b>·</b> Lift to move up or down <b>·</b> Drag background to orbit <b>·</b> Scroll to zoom</span>
           <span className="touch-hints"><Hand size={13} aria-hidden="true" /> Drag objects to edit <b>·</b> Pinch to zoom</span>
         </div>
         <span className="save-status" title={saveStatus} role="status">

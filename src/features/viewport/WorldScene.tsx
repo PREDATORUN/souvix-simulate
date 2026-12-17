@@ -2,6 +2,7 @@ import { Edges, Grid, Outlines } from '@react-three/drei'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { useEffect, useMemo } from 'react'
 import {
+  BoxGeometry,
   CylinderGeometry,
   DoubleSide,
   FrontSide,
@@ -15,11 +16,12 @@ type SceneGeometries = ReturnType<typeof createGeometries>
 
 function createGeometries() {
   return {
+    panel: new BoxGeometry(1, 1, 1),
     cube: new RoundedBoxGeometry(1, 1, 1, 3, 0.045),
     cylinder: new CylinderGeometry(0.5, 0.5, 1, 48),
     plane: new PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
     sphere: new SphereGeometry(0.5, 48, 24),
-  } satisfies Record<GeometryType, unknown>
+  } satisfies Record<GeometryType | 'panel', unknown>
 }
 
 // Preserve standard-material lighting and shadows while fading the editor's reference surface.
@@ -56,8 +58,8 @@ function SceneNode({ object, childrenByParent, geometries, selectedId }: SceneNo
     <group name={object.name} position={position} rotation={rotation} scale={scale}>
       <mesh
         castShadow={!referenceSurface}
-        geometry={geometries[object.geometry]}
-        userData={{ editId: referenceSurface ? null : object.id }}
+        geometry={object.metadata?.structure && object.geometry === 'cube' ? geometries.panel : geometries[object.geometry]}
+        userData={{ editId: referenceSurface || object.metadata?.generatedKind === 'floor' ? null : object.id }}
         receiveShadow
       >
         <meshStandardMaterial
@@ -134,7 +136,7 @@ export function WorldScene({ scene, selectedId }: WorldSceneProps) {
         shadow-normalBias={0.024}
         shadow-bias={-0.00015}
       />
-      <Grid
+      {!scene.metadata?.room && <Grid
         args={[100, 100]}
         position={[0, 0.008, 0]}
         renderOrder={2}
@@ -146,7 +148,7 @@ export function WorldScene({ scene, selectedId }: WorldSceneProps) {
         sectionThickness={0.85}
         fadeDistance={24}
         fadeStrength={1.2}
-      />
+      />}
       {childrenByParent.get(undefined)?.map((object) => (
         <SceneNode
           key={object.id}

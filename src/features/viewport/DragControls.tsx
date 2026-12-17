@@ -5,15 +5,16 @@ import type { SceneObject, Vec3 } from '../../core/scene'
 import { limitVector, shapes, type SceneTools } from '../workspace/useSceneTools'
 
 interface Props {
+  selectedId: string | null
   tools: SceneTools
   onSelect: (id: string | null) => void
 }
 
 const up = new Vector3(0, 1, 0)
 
-export function DragControls({ tools, onSelect }: Props) {
+export function DragControls({ tools, onSelect, selectedId }: Props) {
   const { gl, camera, scene } = useThree()
-  const current = useEffectEvent(() => ({ tools, onSelect }))
+  const current = useEffectEvent(() => ({ tools, onSelect, selectedId }))
 
   useEffect(() => {
     const canvas = gl.domElement
@@ -55,14 +56,19 @@ export function DragControls({ tools, onSelect }: Props) {
       if (event.button !== 0 || cleanup || !event.isPrimary) return
       const tile = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-shape], [data-paint], [data-place]') : null
       if (event.target !== canvas && !tile) return
-      const { tools, onSelect } = current()
+      const { tools, onSelect, selectedId } = current()
       const hit = tile ? undefined : pick(event)
-      const object = tools.objects.find(item => item.id === hit?.object.userData.editId)
-      const parent = hit?.object.parent?.parent
-      const mode = tools.mode
+      const part = tools.objects.find(item => item.id === hit?.object.userData.editId)
+      // Move an entire generated assembly unless a component was explicitly selected.
+      const assembly = part?.parentId && part.metadata?.assembly === part.parentId && part.id !== selectedId
+        ? targets().find(mesh => mesh.userData.editId === part.parentId) : undefined
+      const mesh = assembly ?? hit?.object
+      const object = assembly ? tools.objects.find(item => item.id === part?.parentId) : part
+      const parent = mesh?.parent?.parent
+      const mode = tools.mode === 'lift' ? 'position' : tools.mode
       const normal = hit && Math.abs(caster.ray.direction.y) < 0.1 ? camera.getWorldDirection(new Vector3()) : up
       const plane = new Plane().setFromNormalAndCoplanarPoint(normal, hit?.point ?? new Vector3())
-      const origin = hit?.object.getWorldPosition(new Vector3())
+      const origin = mesh?.getWorldPosition(new Vector3())
       let draft: SceneObject | null = null
       let ghost: HTMLElement | null = null
       let moved = false
@@ -107,7 +113,7 @@ export function DragControls({ tools, onSelect }: Props) {
           value = transform.scale.map(v => v * factor) as Vec3
         } else {
           const position = origin.clone()
-          if (event.shiftKey) {
+          if (tools.mode === 'lift' || event.shiftKey) {
             position.y -= dy * camera.position.distanceTo(origin) / canvas.clientHeight
           } else {
             const target = point(next).intersectPlane(plane, new Vector3())

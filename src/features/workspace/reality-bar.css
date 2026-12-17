@@ -1,0 +1,75 @@
+.reality-bar {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  width: min(540px, 100%);
+  height: 52px;
+  padding: 7px 8px 7px 16px;
+  background: var(--paper, white);
+  color: var(--ink, #242137);
+  border-radius: 20px;
+  border: 1px solid #7964e332;
+  box-shadow: 0 4px 14px #504aa311;
+  font: 500 14px InterHome, sans-serif;
+}
+.reality-bar:focus-within { box-shadow: 0 0 0 3px #835afa40, 0 8px 24px #5147a420; }
+.reality-bar > svg { color: #8461ee; flex: none; }
+.reality-bar input[type=text] {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0 6px;
+  color: inherit;
+  background: transparent;
+  outline: none;
+  letter-spacing: -.02em;
+  border: 0;
+}
+.reality-bar input::placeholder { color: var(--muted, #767488); }
+.reality-bar button {
+  display: grid;
+  place-items: center;
+  color: inherit;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  width: 30px;
+  height: 34px;
+  border-radius: 13px;
+}
+.reality-bar button[type=submit] { color: white; background: #724ee3; width: 35px; cursor: pointer; }
+.reality-bar button:disabled { opacity: .55; cursor: default; }
+.reality-bar button[type=submit]:enabled:hover { background: #5431c7; }
+.home main > .section-heading:first-child {
+  display: grid;
+  grid-template-columns: 1fr min(52%, 540px) 1fr;
+  gap: 12px;
+}
+.home .shortcuts { justify-self: end; }
+.workspace-stage > .reality-bar {
+  position: absolute;
+  z-index: 2;
+  top: 22px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(540px, 100% - 644px);
+}
+@media (min-width: 900px) and (max-width: 1100px) {
+  .workspace-stage > .reality-bar { width: calc(100% - 560px); }
+}
+@media (max-width: 899px) {
+  .workspace-stage > .reality-bar { width: min(540px, 100% - 132px); top: 10px; }
+  .home main > .section-heading:first-child { grid-template-columns: 1fr auto; }
+  .home .reality-bar { grid-area: 2 / 1 / 3 / 3; width: 100%; }
+}
+@media (max-width: 620px) {
+  .reality-bar { gap: 0; padding: 4px 5px 4px 10px; height: 46px; border-radius: 16px; }
+  .reality-bar input[type=text] { font-size: 16px; }
+  .reality-bar input::placeholder { font-size: 12px; }
+  .workspace-stage .reality-bar > svg { display: none; }
+  .workspace-stage .reality-bar button { width: 26px; }
+  .workspace-stage .reality-bar button[type=submit] { width: 32px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is(.souvix-app, .home) button:enabled:active, .open-button:active { scale: .96; }
+}

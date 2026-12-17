@@ -8,6 +8,7 @@ import { createEditorState, editorReducer } from './core/state/editor'
 import { loadWorkingScene, saveWorkingScene } from './core/state/persistence'
 import { Home } from './features/home/Home'
 import { useSceneTools } from './features/workspace/useSceneTools'
+import { compileWorld } from './core/compiler'
 import { Workspace } from './features/workspace/Workspace'
 
 const Viewport = lazy(async () => {
@@ -21,7 +22,7 @@ interface Notice {
 }
 
 function firstShape(scene: Scene) {
-  return scene.objects.find(item => item.visible && item.metadata?.referenceSurface !== true)?.id ?? null
+  return scene.objects.find(item => item.visible && !item.parentId && !item.metadata?.structure && !item.metadata?.referenceSurface)?.id ?? null
 }
 
 function initialEditorState() {
@@ -136,6 +137,24 @@ export default function App() {
     dispatch({ type: 'transform', id, kind, axis, value })
   }
 
+  function compile(text: string, confirmNew?: (scene: Scene) => void) {
+    const result = compileWorld(text, state.scene)
+    if (!result.ok) {
+      setNotice({ kind: 'error', message: result.errors[0].message })
+      return false
+    }
+    importRequest.current += 1
+    if (confirmNew && result.spec.action === 'create') {
+      confirmNew(result.scene)
+      return true
+    }
+    startScene(result.scene)
+    const selected = result.scene.objects.find(o => !o.parentId && !o.metadata?.structure && result.changedIds.includes(o.id))
+    if (selected) select(selected.id)
+    setNotice({ kind: 'success', message: result.warnings[0]?.message ?? 'Scene updated.' })
+    return true
+  }
+
   function startScene(scene: Scene) {
     dispatch({ type: 'replace-scene', scene })
     select(firstShape(scene))
@@ -180,11 +199,12 @@ export default function App() {
   }
 
   if (!editing) {
-    return <Home scene={state.scene} onStart={startScene} onImport={importScene} saveStatus={saveStatus} notice={notice} />
+    return <Home onCompile={compile} scene={state.scene} onStart={startScene} onImport={importScene} saveStatus={saveStatus} notice={notice} />
   }
 
   return (
     <Workspace
+      onCompile={compile}
       tools={tools}
       scene={scene}
       selectedId={state.selectedId}

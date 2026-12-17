@@ -81,7 +81,7 @@ export function Viewport({ tools, scene, selectedId, onSelect, cameraResetKey }:
         >
           <GraphicsLifecycle onContextChange={setContextLost} />
           <CameraNavigation configuration={scene.camera} resetKey={cameraResetKey} />
-          <DragControls tools={tools} onSelect={onSelect} />
+          <DragControls selectedId={selectedId} tools={tools} onSelect={onSelect} />
           <WorldScene scene={scene} selectedId={selectedId} />
         </Canvas>
       </GraphicsBoundary>

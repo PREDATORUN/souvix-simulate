@@ -236,7 +236,7 @@
 .home dialog p:last-child { margin-bottom: 0; }
 .home .key-row { border-top: 1px solid var(--line); padding: 10px 0; }
 .home kbd { background: var(--canvas); padding: 3px 7px; border-radius: 6px; }
-.home form input:not([type=checkbox]) {
+.home dialog form input:not([type=checkbox]) {
   display: block;
   width: 100%;
   margin-top: 8px;

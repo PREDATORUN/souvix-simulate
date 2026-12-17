@@ -10,7 +10,7 @@ export function limitVector(kind: TransformKind, vector: Vec3): Vec3 {
 }
 
 export function useSceneTools(scene: Scene, commit: (objects: SceneObject[], selectedId: string | null) => void) {
-  const [mode, setMode] = useState<TransformKind>('position')
+  const [mode, setMode] = useState<TransformKind | 'lift'>('position')
   const [preview, setPreview] = useState<{ base: Scene; objects: SceneObject[] } | null>(null)
 
   function update(object: SceneObject, live = false) {
@@ -24,7 +24,12 @@ export function useSceneTools(scene: Scene, commit: (objects: SceneObject[], sel
 
   function paint(id: string, color: string) {
     const object = scene.objects.find(item => item.id === id)
-    if (object && object.material.color !== color) update({ ...object, material: { ...object.material, color } })
+    if (!object) return
+    const objects = scene.objects.map(part =>
+      part.id === id || (part.parentId === id && part.metadata?.assembly === id && !part.metadata?.accent)
+        ? { ...part, material: { ...part.material, color } }
+        : part)
+    commit(objects, id)
   }
 
   function add(source: SceneObject, drop?: Vec3) {
@@ -45,7 +50,20 @@ export function useSceneTools(scene: Scene, commit: (objects: SceneObject[], sel
       ...source, id: geometry + index, name: source.name + ' ' + index,
       transform: { ...transform, position: limitVector('position', position) },
     }
-    commit([...scene.objects, object], object.id)
+    const copies = [object]
+    if (source.metadata?.generatedKind) {
+      for (const child of scene.objects) {
+        if (child.parentId !== source.id || child.metadata?.assembly !== source.id) continue
+        let suffix = copies.length
+        while (scene.objects.some(o => o.id === object.id + '-part-' + suffix) ||
+               copies.some(o => o.id === object.id + '-part-' + suffix)) suffix++
+        copies.push({
+          ...child, id: object.id + '-part-' + suffix, parentId: object.id,
+          metadata: { ...child.metadata, assembly: object.id },
+        })
+      }
+    }
+    commit([...scene.objects, ...copies], object.id)
   }
 
   function remove(id: string) {

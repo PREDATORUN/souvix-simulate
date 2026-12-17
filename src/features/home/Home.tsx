@@ -7,8 +7,10 @@ import { serializeScene, type Scene } from '../../core/scene'
 import { createStarterScene } from '../../scenes/starter'
 import { templates } from '../../scenes/templates'
 import './home.css'
+import { RealityBar } from '../workspace/RealityBar'
 
 interface HomeProps {
+  onCompile: (text: string, confirmNew: (scene: Scene) => void) => boolean
   scene: Scene
   saveStatus: string
   notice: { message: string; kind: 'success' | 'error' } | null
@@ -71,7 +73,7 @@ function usePreference(key: string) {
   }] as const
 }
 
-export function Home({ scene, saveStatus, notice, onStart, onImport }: HomeProps) {
+export function Home({ onCompile, scene, saveStatus, notice, onStart, onImport }: HomeProps) {
   const file = useRef<HTMLInputElement>(null)
   const dialog = useRef<HTMLDialogElement>(null)
   const confirm = useRef<HTMLDialogElement>(null)
@@ -122,6 +124,7 @@ export function Home({ scene, saveStatus, notice, onStart, onImport }: HomeProps
       <main className="home-width">
         <div className="section-heading">
           <h1>Workspace</h1>
+          <RealityBar onCompile={text => onCompile(text, start)} />
           <button className="shortcuts" onClick={() => setPanel('Keyboard shortcuts')} aria-label="Keyboard shortcuts">
             <Keyboard /><span>Shortcuts</span>
           </button>
@@ -182,9 +185,9 @@ export function Home({ scene, saveStatus, notice, onStart, onImport }: HomeProps
         </div>
         {panel === 'New scene' && <CreateScene onStart={start} />}
         {panel === 'Quick guide' && <>
-          <p><strong>Start a scene</strong>Open your current scene, create one with your choice of shapes, or select a template.</p>
+          <p><strong>Start a scene</strong>Try “A 5 × 4 metre bedroom with a bed and a wooden desk”, then “Make the desk blue”. Start with “Add” to keep your current objects.</p>
           <p><strong>Explore in 3D</strong>Drag to orbit, scroll or pinch to zoom, and right-drag or use two fingers to pan.</p>
-          <p><strong>Edit an object</strong>Choose Move, Rotate or Scale and drag a shape. Drag X, Y or Z in the Inspector for precise changes. Drop a shape from the Explorer or a color from the Inspector onto the scene.</p>
+          <p><strong>Edit an object</strong>Choose Move, Lift, Rotate or Scale and drag a shape. Drag X, Y or Z in the Inspector for precise changes. Drop a shape from the Explorer or a color from the Inspector onto the scene.</p>
           <p><strong>Keep your work</strong>This browser saves one scene locally. Export a JSON file before switching scenes to keep a copy. Use the Souvix logo to return home.</p>
         </>}
         {panel === 'Keyboard shortcuts' && <>
