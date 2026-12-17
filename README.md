@@ -1,6 +1,6 @@
 # SOUVIX SIMULATE
 
-SOUVIX SIMULATE is a browser workspace for exploring ideas as interactive, editable three-dimensional worlds. Milestone 01A establishes the Reality Engine with a validated scene graph, a WebGL viewport and the procedural Living Aurora workspace. The starter scene contains a ground plane, cube, sphere and cylinder under hemisphere and directional lighting.
+SOUVIX SIMULATE is a browser workspace for exploring ideas as interactive, editable three-dimensional worlds. The editor combines a validated scene graph, a WebGL viewport and a pastel landscape. The starter scene contains a ground plane, cube, sphere and cylinder under hemisphere and directional lighting.
 
 ## Run locally
 
@@ -24,9 +24,16 @@ Vitest runs once under `npm test`. The production build is written to `dist/`. T
 
 ## Use the workspace
 
+From Home, open the current scene, choose an editable template, create a scene with starting shapes, or import a scene JSON file. The browser keeps one working scene. Export before switching to keep a separate copy. Select the Souvix wordmark to return home.
+
 | Task | Control |
 | --- | --- |
-| Orbit | Drag with the primary mouse button or one finger. With the viewport focused, use W, A, S or D. |
+| Add a shape | Drag a shape from World Explorer onto the grid or click it to add. |
+| Move an object | In Move mode drag on the grid, or hold Shift while dragging to lift. Drag an Explorer row by its dotted grip to reposition it. |
+| Rotate or scale | Choose Rotate or Scale in the toolbar, then drag an object. Escape cancels an active viewport drag. |
+| Set a material color | Drop a swatch onto a shape or click one to color the selection. |
+| Adjust an axis | Drag the X, Y or Z label horizontally in the Inspector. |
+| Orbit | Drag empty space with the primary mouse button or one finger. With the viewport focused, use W, A, S or D. |
 | Zoom | Scroll over the viewport or pinch. With the viewport focused, use + or −. |
 | Pan | Drag with the secondary mouse button or move two fingers together. With the viewport focused, use the arrow keys. |
 | Select | Click or tap a primitive, or activate its row in the World Explorer |
@@ -35,9 +42,9 @@ Vitest runs once under `npm test`. The production build is written to `dist/`. T
 | Restore the camera or starter scene | Use Reset camera or Reset scene |
 | Get more viewport space | Toggle either panel or enter Focus mode. Exit Focus mode to restore the previous panel layout. |
 | Undo or redo an edit | Use Undo or Redo. Outside a text field, use Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z or Ctrl/Cmd+Y. |
-| Move a scene between browsers | Export scene to a JSON file, then use Import scene in the other browser |
+| Move a scene between browsers | Export scene to a JSON file, then drop it onto Home or the editor in the other browser. |
 
-The viewport stays mounted when panels open, close or enter Focus mode, preserving the current camera view and selection. Compact layouts present the panels as overlays so the viewport stays full-size. The Explorer and Inspector expose standard keyboard-focusable controls. The system reduced-motion setting pauses Living Aurora and disables camera damping.
+The viewport stays mounted when panels open, close or enter Focus mode, preserving the current camera view and selection. Compact layouts present the panels as overlays so the viewport stays full-size. The Explorer and Inspector expose standard keyboard-focusable controls. The system reduced-motion setting disables camera damping.
 
 Scene edits are saved locally for the current browser origin. A refresh restores the last saved scene and starts a new editor session. Export a JSON file to keep a portable copy. Importing or resetting the scene restores its configured camera.
 
@@ -55,7 +62,7 @@ The scene object is the persistent data model. Editor actions update that model,
 | `src/features/atmosphere/`, `src/styles/` | Procedural atmosphere and workspace presentation |
 | `tests/` | Scene validation, serialization and editing tests |
 
-Live Three.js objects stay in the renderer. Living Aurora uses layered CSS light fields with a slow drift. The scene environment configures the viewport's distance fog and lights independently of the atmosphere.
+Live Three.js objects stay in the renderer. The landscape uses SVG hills and a CSS sky behind the transparent viewport. The scene environment configures the viewport's distance fog and lights independently of the atmosphere.
 
 ## Scene graph v1
 

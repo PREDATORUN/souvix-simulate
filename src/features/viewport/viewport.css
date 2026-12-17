@@ -28,7 +28,7 @@
   padding: 1.5rem;
   text-align: center;
   pointer-events: none;
-  color: #f1eff9;
+  color: #242137;
 }
 
 .viewport-message strong {
@@ -37,6 +37,6 @@
 }
 
 .viewport-message span {
-  color: #bab2ce;
+  color: #494763;
   font-size: 0.825rem;
 }

@@ -1,7 +1,8 @@
-import { Crosshair } from 'lucide-react'
+import { Crosshair, Trash2, Copy, Pipette } from 'lucide-react'
 import { useId, useState } from 'react'
 import { TRANSFORM_LIMITS } from '../../core/scene'
 import type { SceneObject, TransformKind } from '../../core/scene'
+import type { SceneTools } from './useSceneTools'
 import { objectKinds } from './object-kinds'
 
 const axes = ['X', 'Y', 'Z'] as const
@@ -20,9 +21,12 @@ interface AxisFieldProps {
   minimum: number
   maximum: number
   onCommit: (value: number) => void
+  onPreview: (value: number) => void
+  onCancel: () => void
+  step: number
 }
 
-function AxisField({ label, axis, value, minimum, maximum, onCommit }: AxisFieldProps) {
+function AxisField({ label, axis, value, minimum, maximum, onCommit, onPreview, onCancel, step }: AxisFieldProps) {
   const [draft, setDraft] = useState<string | null>(null)
   const [invalid, setInvalid] = useState(false)
   const errorId = useId()
@@ -41,9 +45,32 @@ function AxisField({ label, axis, value, minimum, maximum, onCommit }: AxisField
     setInvalid(false)
   }
 
+  function scrub(event: React.PointerEvent<HTMLSpanElement>) {
+    if (event.button !== 0) return
+    event.preventDefault()
+    const handle = event.currentTarget
+    handle.setPointerCapture(event.pointerId)
+    let next = value
+    handle.onpointermove = move => {
+      next = Math.max(minimum, Math.min(maximum, Number((value + (move.clientX - event.clientX) * step).toFixed(4))))
+      setDraft(null)
+      setInvalid(false)
+      onPreview(next)
+    }
+    handle.onlostpointercapture = () => {
+      handle.onpointermove = null
+      handle.onpointerup = null
+      handle.onlostpointercapture = null
+      onCancel()
+    }
+    handle.onpointerup = () => {
+      if (next !== value) onCommit(next)
+    }
+  }
+
   return (
     <label className="axis-field" data-invalid={invalid}>
-      <span className="axis-label" data-axis={axis} aria-hidden="true">{axis}</span>
+      <span className="axis-label" title="Drag horizontally to adjust" onPointerDown={scrub} data-axis={axis} aria-hidden="true">{axis}</span>
       <input
         type="text"
         inputMode="decimal"
@@ -80,11 +107,12 @@ function AxisField({ label, axis, value, minimum, maximum, onCommit }: AxisField
 }
 
 interface ObjectInspectorProps {
+  tools: SceneTools
   object: SceneObject | undefined
   onTransform: (id: string, kind: TransformKind, axis: number, value: number) => void
 }
 
-export function ObjectInspector({ object, onTransform }: ObjectInspectorProps) {
+export function ObjectInspector({ tools, object, onTransform }: ObjectInspectorProps) {
   if (!object) {
     return (
       <div className="inspector-empty">
@@ -104,6 +132,15 @@ export function ObjectInspector({ object, onTransform }: ObjectInspectorProps) {
           <strong title={object.name}>{object.name}</strong>
           <span>{label}</span>
         </div>
+        {object.metadata?.referenceSurface !== true && <>
+          <button className="tool-button" title="Duplicate object" aria-label="Duplicate object"
+            onClick={() => {
+              const [x, y, z] = object.transform.position
+              tools.add({ ...object, name: label }, [x + object.transform.scale[0] + 0.3, y, z])
+            }}><Copy size={16} /></button>
+          <button className="tool-button" title="Delete object and children" aria-label="Delete object and children"
+            onClick={() => tools.remove(object.id)}><Trash2 size={16} /></button>
+        </>}
       </div>
       <div className="transform-fields">
         {fields.map(({ key, label, unit }) => {
@@ -122,6 +159,13 @@ export function ObjectInspector({ object, onTransform }: ObjectInspectorProps) {
                     minimum={Number((min * multiplier).toFixed(6))}
                     maximum={Number((max * multiplier).toFixed(6))}
                     value={object.transform[key][index] * multiplier}
+                    step={key === 'rotation' ? 1 : 0.02}
+                    onCancel={tools.cancel}
+                    onPreview={value => {
+                      const vector = [...object.transform[key]]
+                      vector[index] = value / multiplier
+                      tools.update({ ...object, transform: { ...object.transform, [key]: vector } }, true)
+                    }}
                     onCommit={(value) => onTransform(object.id, key, index, value / multiplier)}
                   />
                 ))}
@@ -137,6 +181,18 @@ export function ObjectInspector({ object, onTransform }: ObjectInspectorProps) {
           <span className="material-swatch" aria-hidden="true" style={{ background: object.material.color }} />
           {object.material.color.toUpperCase()}
         </span>
+      </div>
+      <div className="colors">
+        {['#8a71ee', '#528ef2', '#34bd90', '#ffca45', '#ff8949', '#e94e87'].map(color => (
+          <button key={color} className="paint" data-paint={color} style={{ background: color }}
+            title={`Apply ${color} or drag to an object`} aria-label={`Apply ${color}`}
+            onClick={() => tools.paint(object.id, color)} />
+        ))}
+        <label className="custom-color" title="Custom color">
+          <Pipette size={16} />
+          <input type="color" aria-label="Custom color" value={object.material.color}
+            onChange={event => tools.paint(object.id, event.target.value)} />
+        </label>
       </div>
     </>
   )

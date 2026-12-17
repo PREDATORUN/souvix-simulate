@@ -1,17 +1,19 @@
 import {
-  Check, Download, Hand, Layers3, Maximize2, Minimize2, Mouse, PanelLeftClose,
+  Check, ChevronLeft, Move, Rotate3D, Scaling, Download, Hand, Layers3, Maximize2, Minimize2, Mouse, PanelLeftClose,
   PanelLeftOpen, PanelRightClose, PanelRightOpen, Redo2, RotateCcw, ScanLine,
   SlidersHorizontal, TriangleAlert, Undo2, Upload,
 } from 'lucide-react'
 import { useRef, useState, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
 import type { Scene, TransformKind } from '../../core/scene'
+import type { SceneTools } from './useSceneTools'
 import { Atmosphere } from '../atmosphere/Atmosphere'
 import { ObjectInspector } from './ObjectInspector'
 import { WorldExplorer } from './WorldExplorer'
 import '../../styles/workspace.css'
 
 interface WorkspaceProps {
+  tools: SceneTools
   scene: Scene
   selectedId: string | null
   onSelect: (id: string | null) => void
@@ -110,7 +112,7 @@ function WorkspacePanel({ side, id, label, expanded, onToggle, children }: Works
 }
 
 export function Workspace({
-  scene, selectedId, onSelect, onTransform, onResetCamera, onResetScene, onUndo,
+  tools, scene, selectedId, onSelect, onTransform, onResetCamera, onResetScene, onUndo,
   onRedo, canUndo, canRedo, onExport, onImport, saveStatus, notice, children,
 }: WorkspaceProps) {
   const [leftOpen, setLeftOpen] = useState(true)
@@ -134,11 +136,18 @@ export function Workspace({
   }
 
   return (
-    <div className="souvix-app" data-focus-mode={focusMode}>
+    <div className="souvix-app" onDragOver={event => {
+      if (event.dataTransfer.types.includes('Files')) event.preventDefault()
+    }} onDrop={event => {
+      event.preventDefault()
+      const file = event.dataTransfer.files[0]
+      if (file) onImport(file)
+    }} data-focus-mode={focusMode}>
       <header className="workspace-header">
-        <span className="wordmark" aria-label="Souvix Simulate">
-          <strong>SOUVIX</strong><span>SIMULATE</span>
-        </span>
+        <a className="wordmark" href="#home" aria-label="Back to home" title="Back to home">
+          <ChevronLeft size={16} />
+          <Layers3 size={23} /><strong>Souvix</strong><span>Simulate</span>
+        </a>
         <div className="document-heading" title={scene.name}>
           <span>{scene.name}</span>
         </div>
@@ -179,13 +188,13 @@ export function Workspace({
             expanded={isCompact ? compactPanel === 'left' : leftOpen}
             onToggle={() => togglePanel('left')}
           >
-            <WorldExplorer objects={scene.objects} selectedId={selectedId} onSelect={onSelect} />
+            <WorldExplorer tools={tools} objects={scene.objects} selectedId={selectedId} onSelect={onSelect} />
           </WorkspacePanel>
           <WorkspacePanel side="right" id="object-inspector" label="Object Inspector"
             expanded={isCompact ? compactPanel === 'right' : rightOpen}
             onToggle={() => togglePanel('right')}
           >
-            <ObjectInspector key={selectedId} object={currentObject} onTransform={onTransform} />
+            <ObjectInspector tools={tools} key={selectedId} object={currentObject} onTransform={onTransform} />
           </WorkspacePanel>
         </div>
         <div className="stage-controls" data-testid="stage-controls">
@@ -203,6 +212,18 @@ export function Workspace({
               <Redo2 size={17} aria-hidden="true" />
             </button>
             <span className="toolbar-separator" aria-hidden="true" />
+            {([
+              ['position', 'Move', Move],
+              ['rotation', 'Rotate', Rotate3D],
+              ['scale', 'Scale', Scaling],
+            ] as const).map(([mode, label, Icon]) => (
+              <button key={mode} type="button" className="tool-button mode-button"
+                onClick={() => tools.setMode(mode)} aria-pressed={tools.mode === mode}
+                title={label} aria-label={label}>
+                <Icon size={17} /><span>{label}</span>
+              </button>
+            ))}
+            <span className="toolbar-separator" aria-hidden="true" />
             <button className="tool-button" type="button" aria-label="Reset camera" title="Reset camera" onClick={onResetCamera}>
               <ScanLine size={17} aria-hidden="true" />
             </button>
@@ -215,8 +236,8 @@ export function Workspace({
       <footer className="workspace-footer">
         <span className="projection-label">Perspective</span>
         <div className="viewport-help" aria-label="Camera controls">
-          <span className="mouse-hints"><Mouse size={13} aria-hidden="true" /> Drag to orbit <b>·</b> Scroll to zoom <b>·</b> Right-drag to pan</span>
-          <span className="touch-hints"><Hand size={13} aria-hidden="true" /> Drag to orbit <b>·</b> Pinch to zoom <b>·</b> Two fingers to pan</span>
+          <span className="mouse-hints"><Mouse size={13} aria-hidden="true" /> Drag objects to edit <b>·</b> Shift + drag to lift <b>·</b> Drag background to orbit <b>·</b> Scroll to zoom</span>
+          <span className="touch-hints"><Hand size={13} aria-hidden="true" /> Drag objects to edit <b>·</b> Pinch to zoom</span>
         </div>
         <span className="save-status" title={saveStatus} role="status">
           <span className="save-indicator" aria-hidden="true" /> {saveStatus}

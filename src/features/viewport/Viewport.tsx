@@ -2,10 +2,13 @@ import { Component, useEffect, useState, type ReactNode } from 'react'
 import { Canvas, useThree } from '@react-three/fiber'
 import type { Scene } from '../../core/scene'
 import { CameraNavigation } from './CameraNavigation'
+import { DragControls } from './DragControls'
+import type { SceneTools } from '../workspace/useSceneTools'
 import { WorldScene } from './WorldScene'
 import './viewport.css'
 
 interface ViewportProps {
+  tools: SceneTools
   scene: Scene
   selectedId: string | null
   onSelect: (id: string | null) => void
@@ -57,7 +60,7 @@ function GraphicsLifecycle({ onContextChange }: { onContextChange: (lost: boolea
   return null
 }
 
-export function Viewport({ scene, selectedId, onSelect, cameraResetKey }: ViewportProps) {
+export function Viewport({ tools, scene, selectedId, onSelect, cameraResetKey }: ViewportProps) {
   const [contextLost, setContextLost] = useState(false)
 
   return (
@@ -71,7 +74,6 @@ export function Viewport({ scene, selectedId, onSelect, cameraResetKey }: Viewpo
           fallback={<GraphicsUnavailable />}
           frameloop="demand"
           gl={{ alpha: true, antialias: true }}
-          onPointerMissed={() => onSelect(null)}
           role="region"
           shadows
           style={{ touchAction: 'none' }}
@@ -79,7 +81,8 @@ export function Viewport({ scene, selectedId, onSelect, cameraResetKey }: Viewpo
         >
           <GraphicsLifecycle onContextChange={setContextLost} />
           <CameraNavigation configuration={scene.camera} resetKey={cameraResetKey} />
-          <WorldScene scene={scene} selectedId={selectedId} onSelect={onSelect} />
+          <DragControls tools={tools} onSelect={onSelect} />
+          <WorldScene scene={scene} selectedId={selectedId} />
         </Canvas>
       </GraphicsBoundary>
       {contextLost && (

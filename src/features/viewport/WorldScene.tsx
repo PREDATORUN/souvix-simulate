@@ -1,8 +1,7 @@
 import { Edges, Grid, Outlines } from '@react-three/drei'
-import type { ThreeEvent } from '@react-three/fiber'
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { useEffect, useMemo } from 'react'
 import {
-  BoxGeometry,
   CylinderGeometry,
   DoubleSide,
   FrontSide,
@@ -13,11 +12,10 @@ import {
 import type { GeometryType, Scene, SceneObject } from '../../core/scene'
 
 type SceneGeometries = ReturnType<typeof createGeometries>
-type SelectObject = (id: string | null) => void
 
 function createGeometries() {
   return {
-    cube: new BoxGeometry(1, 1, 1),
+    cube: new RoundedBoxGeometry(1, 1, 1, 3, 0.045),
     cylinder: new CylinderGeometry(0.5, 0.5, 1, 48),
     plane: new PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
     sphere: new SphereGeometry(0.5, 48, 24),
@@ -35,7 +33,7 @@ const fadeReferenceSurface: MeshStandardMaterial['onBeforeCompile'] = (shader) =
   shader.fragmentShader = shader.fragmentShader
     .replace('#include <common>', '#include <common>\nvarying vec3 stageWorldPosition;')
     .replace('#include <alphatest_fragment>', `
-      diffuseColor.a *= 1.0 - smoothstep(14.0, 52.0, length(stageWorldPosition.xz));
+      diffuseColor.a *= 1.0 - smoothstep(10.0, 34.0, length(stageWorldPosition.xz));
       #include <alphatest_fragment>
     `)
 }
@@ -45,33 +43,27 @@ interface SceneNodeProps {
   childrenByParent: Map<string | undefined, SceneObject[]>
   geometries: SceneGeometries
   selectedId: string | null
-  onSelect: SelectObject
 }
 
-function SceneNode({ object, childrenByParent, geometries, selectedId, onSelect }: SceneNodeProps) {
+function SceneNode({ object, childrenByParent, geometries, selectedId }: SceneNodeProps) {
   const referenceSurface = object.geometry === 'plane' && object.metadata?.referenceSurface === true
   const isSelected = selectedId === object.id
   const { position, rotation, scale } = object.transform
 
   if (!object.visible) return null
 
-  function selectFromPointer(event: ThreeEvent<MouseEvent>) {
-    if (event.delta > 5) return
-    event.stopPropagation()
-    onSelect(referenceSurface ? null : object.id)
-  }
-
   return (
     <group name={object.name} position={position} rotation={rotation} scale={scale}>
       <mesh
         castShadow={!referenceSurface}
         geometry={geometries[object.geometry]}
-        onClick={selectFromPointer}
+        userData={{ editId: referenceSurface ? null : object.id }}
         receiveShadow
       >
         <meshStandardMaterial
           key={referenceSurface ? 'reference-surface' : 'object'}
-          color={object.material.color}
+          color={referenceSurface && object.material.color === '#292341' ? '#eeeafb' : object.material.color}
+          emissive={referenceSurface ? '#7067a1' : '#000000'}
           fog={referenceSurface}
           metalness={object.material.metalness}
           roughness={object.material.roughness}
@@ -81,9 +73,9 @@ function SceneNode({ object, childrenByParent, geometries, selectedId, onSelect 
           onBeforeCompile={referenceSurface ? fadeReferenceSurface : undefined}
         />
         {isSelected && (object.geometry === 'plane' ? (
-          <Edges color="#e9d9ff" />
+          <Edges color="#6945ed" />
         ) : (
-          <Outlines color="#e9d9ff" thickness={3} toneMapped={false} />
+          <Outlines color="#6945ed" thickness={4} toneMapped={false} />
         ))}
       </mesh>
       {childrenByParent.get(object.id)?.map((child) => (
@@ -93,7 +85,6 @@ function SceneNode({ object, childrenByParent, geometries, selectedId, onSelect 
           childrenByParent={childrenByParent}
           geometries={geometries}
           selectedId={selectedId}
-          onSelect={onSelect}
         />
       ))}
     </group>
@@ -103,10 +94,9 @@ function SceneNode({ object, childrenByParent, geometries, selectedId, onSelect 
 interface WorldSceneProps {
   scene: Scene
   selectedId: string | null
-  onSelect: SelectObject
 }
 
-export function WorldScene({ scene, selectedId, onSelect }: WorldSceneProps) {
+export function WorldScene({ scene, selectedId }: WorldSceneProps) {
   const geometries = useMemo(createGeometries, [])
   useEffect(() => () => {
     Object.values(geometries).forEach((geometry) => geometry.dispose())
@@ -126,11 +116,11 @@ export function WorldScene({ scene, selectedId, onSelect }: WorldSceneProps) {
 
   return (
     <>
-      <fog attach="fog" args={[background, 22, 95]} />
-      <hemisphereLight args={['#f0edff', '#514864', ambientIntensity]} />
+      <fog attach="fog" args={[background === '#100d1f' ? '#f5eeff' : background, 16, 40]} />
+      <hemisphereLight args={['#ffffff', '#beb7da', ambientIntensity * 1.18]} />
       <directionalLight
         position={directionalPosition}
-        color="#fff2ed"
+        color="#fffaff"
         intensity={directionalIntensity}
         castShadow
         shadow-mapSize-width={1024}
@@ -148,14 +138,14 @@ export function WorldScene({ scene, selectedId, onSelect }: WorldSceneProps) {
         args={[100, 100]}
         position={[0, 0.008, 0]}
         renderOrder={2}
-        cellColor="#65507f"
+        cellColor="#b7b0d3"
         cellSize={1}
-        cellThickness={0.55}
-        sectionColor="#9b75b0"
+        cellThickness={1}
+        sectionColor="#9b91bd"
         sectionSize={5}
         sectionThickness={0.85}
-        fadeDistance={28}
-        fadeStrength={1.6}
+        fadeDistance={24}
+        fadeStrength={1.2}
       />
       {childrenByParent.get(undefined)?.map((object) => (
         <SceneNode
@@ -164,7 +154,6 @@ export function WorldScene({ scene, selectedId, onSelect }: WorldSceneProps) {
           childrenByParent={childrenByParent}
           geometries={geometries}
           selectedId={selectedId}
-          onSelect={onSelect}
         />
       ))}
     </>

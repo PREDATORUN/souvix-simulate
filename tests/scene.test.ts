@@ -12,6 +12,7 @@ import {
   type Scene,
 } from '../src/core/scene'
 import { createStarterScene } from '../src/scenes/starter'
+import { templates } from '../src/scenes/templates'
 
 function withParent(scene: Scene, objectId: string, parentId: string): Scene {
   return {
@@ -184,5 +185,11 @@ describe('object transforms', () => {
     expect(() => updateObjectTransform(scene, 'cube', 'position', 0, Infinity)).toThrow(RangeError)
     expect(() => updateObjectTransform(scene, 'cube', 'scale', 0, 0)).toThrow(RangeError)
     expect(() => updateObjectTransform(scene, 'cube', 'rotation', 0, TRANSFORM_LIMITS.rotation.max + 1)).toThrow(RangeError)
+  })
+})
+
+describe('home templates', () => {
+  it.each(templates)('round trips $name through scene JSON', scene => {
+    expect(deserializeScene(serializeScene(scene))).toEqual(scene)
   })
 })

@@ -90,3 +90,25 @@ describe('local scene persistence', () => {
     expect(() => loadWorkingScene(storage)).toThrow()
   })
 })
+
+describe('object edits', () => {
+  it('commits a multi-axis drag as one undo step and keeps the camera', () => {
+    const initial = createEditorState()
+    const objects = structuredClone(initial.scene.objects)
+    objects[1].transform.position = [3, 0.8, -2]
+    const moved = editorReducer(initial, { type: 'edit-objects', objects, selectedId: 'cube' })
+    expect(moved.cameraResetKey).toBe(initial.cameraResetKey)
+    expect(moved.selectedId).toBe('cube')
+    const undone = editorReducer(moved, { type: 'undo' })
+    expect(undone.scene).toBe(initial.scene)
+    expect(editorReducer(undone, { type: 'redo' }).scene.objects).toEqual(objects)
+  })
+
+  it('clears an added object selection when undo removes it', () => {
+    const initial = createEditorState()
+    const objects = [...initial.scene.objects, { ...initial.scene.objects[1], id: 'cube1' }]
+    const added = editorReducer(initial, { type: 'edit-objects', objects, selectedId: 'cube1' })
+    expect(added.selectedId).toBe('cube1')
+    expect(editorReducer(added, { type: 'undo' }).selectedId).toBeNull()
+  })
+})

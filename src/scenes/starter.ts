@@ -6,7 +6,7 @@ export function createStarterScene(): Scene {
     schemaVersion: SCENE_SCHEMA_VERSION,
     name: 'Primitive Study',
     environment: {
-      background: '#100d1f',
+      background: '#f5eeff',
       ambientIntensity: 0.95,
       directionalIntensity: 2.3,
       directionalPosition: [4.5, 8, 5.5],
@@ -18,7 +18,7 @@ export function createStarterScene(): Scene {
         name: 'Ground plane',
         geometry: 'plane',
         transform: { position: [0, 0, 0], rotation: [0, 0, 0], scale: [400, 1, 400] },
-        material: { color: '#292341', roughness: 0.95, metalness: 0 },
+        material: { color: '#eeeafb', roughness: 0.95, metalness: 0 },
         visible: true,
         metadata: { referenceSurface: true },
       },

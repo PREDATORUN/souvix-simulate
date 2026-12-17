@@ -24,6 +24,7 @@ function prefersReducedMotion() {
 export function CameraNavigation({ configuration, resetKey }: CameraNavigationProps) {
   const controls = useRef<ComponentRef<typeof OrbitControls>>(null)
   const camera = useThree((state) => state.camera)
+  const { width, height } = useThree(state => state.size)
   const eventTarget = useThree((state) => state.events.connected)
   const invalidate = useThree((state) => state.invalidate)
   const reduceMotion = useSyncExternalStore(subscribeToReducedMotion, prefersReducedMotion)
@@ -31,6 +32,14 @@ export function CameraNavigation({ configuration, resetKey }: CameraNavigationPr
   const [targetX, targetY, targetZ] = configuration.target
   const fov = configuration.fov
   const distance = Math.hypot(positionX - targetX, positionY - targetY, positionZ - targetZ)
+
+  useLayoutEffect(() => {
+    if (!(camera instanceof PerspectiveCamera)) return
+    const panels = width < 900 ? 0 : width <= 1100 ? 494 : 576
+    camera.zoom = Math.min(1, 1.18 * (width - panels) / height)
+    camera.updateProjectionMatrix()
+    invalidate()
+  }, [camera, width, height, invalidate])
 
   useLayoutEffect(() => {
     const orbit = controls.current

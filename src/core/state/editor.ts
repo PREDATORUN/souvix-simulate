@@ -14,6 +14,7 @@ export interface EditorState {
 export type EditorAction =
   | { type: 'select'; id: string | null }
   | { type: 'transform'; id: string; kind: TransformKind; axis: number; value: number }
+  | { type: 'edit-objects'; objects: Scene['objects']; selectedId: string | null }
   | { type: 'replace-scene'; scene: Scene }
   | { type: 'reset-scene' }
   | { type: 'reset-camera' }
@@ -64,6 +65,8 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
         state,
         updateObjectTransform(state.scene, action.id, action.kind, action.axis, action.value),
       )
+    case 'edit-objects':
+      return recordScene({ ...state, selectedId: action.selectedId }, { ...state.scene, objects: action.objects })
     case 'replace-scene':
       return { ...recordScene(state, action.scene), selectedId: null }
     case 'reset-scene':

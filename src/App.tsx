@@ -1,11 +1,13 @@
 import { lazy, Suspense, useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import { ZodError } from 'zod'
 import {
-  deserializeScene, fitsSceneJsonLimit, MAX_SCENE_JSON_BYTES, serializeScene,
-  updateObjectTransform, type TransformKind,
+  deserializeScene, fitsSceneJsonLimit, MAX_SCENE_OBJECTS, MAX_SCENE_JSON_BYTES, serializeScene,
+  updateObjectTransform, type Scene, type TransformKind,
 } from './core/scene'
 import { createEditorState, editorReducer } from './core/state/editor'
 import { loadWorkingScene, saveWorkingScene } from './core/state/persistence'
+import { Home } from './features/home/Home'
+import { useSceneTools } from './features/workspace/useSceneTools'
 import { Workspace } from './features/workspace/Workspace'
 
 const Viewport = lazy(async () => {
@@ -18,10 +20,16 @@ interface Notice {
   kind: 'success' | 'error'
 }
 
+function firstShape(scene: Scene) {
+  return scene.objects.find(item => item.visible && item.metadata?.referenceSurface !== true)?.id ?? null
+}
+
 function initialEditorState() {
   try {
+    const editor = createEditorState(loadWorkingScene(window.localStorage))
+    editor.selectedId = firstShape(editor.scene)
     return {
-      editor: createEditorState(loadWorkingScene(window.localStorage)),
+      editor,
       notice: null,
     }
   } catch {
@@ -44,12 +52,21 @@ function importError(error: unknown): string {
 }
 
 export default function App() {
+  const [editing, setEditing] = useState(() => location.hash === '#editor')
   const [initial] = useState(initialEditorState)
   const [state, dispatch] = useReducer(editorReducer, initial.editor)
   const [notice, setNotice] = useState<Notice | null>(initial.notice)
   const [saveStatus, setSaveStatus] = useState(initial.notice ? 'Local restore unavailable' : 'Saving locally')
   const preserveUnreadableSave = useRef(Boolean(initial.notice))
   const importRequest = useRef(0)
+  const tools = useSceneTools(state.scene, (objects, selectedId) => {
+    if (objects.length > MAX_SCENE_OBJECTS || !fitsSceneJsonLimit({ ...state.scene, objects })) {
+      setNotice({ message: 'Scene limit reached (256 objects or 512 KiB).', kind: 'error' })
+      return
+    }
+    dispatch({ type: 'edit-objects', objects, selectedId })
+  })
+  const scene = { ...state.scene, objects: tools.objects }
   const canUndo = state.past.length > 0
   const canRedo = state.future.length > 0
 
@@ -72,6 +89,16 @@ export default function App() {
   }, [notice])
 
   useEffect(() => {
+    function navigate() {
+      importRequest.current += 1
+      setEditing(location.hash === '#editor')
+    }
+    window.addEventListener('hashchange', navigate)
+    return () => window.removeEventListener('hashchange', navigate)
+  }, [])
+
+  useEffect(() => {
+    if (!editing) return
     function handleHistoryShortcut(event: KeyboardEvent) {
       const target = event.target
       if (
@@ -93,7 +120,7 @@ export default function App() {
 
     window.addEventListener('keydown', handleHistoryShortcut)
     return () => window.removeEventListener('keydown', handleHistoryShortcut)
-  }, [canUndo, canRedo])
+  }, [editing, canUndo, canRedo])
 
   const select = useCallback((id: string | null) => dispatch({ type: 'select', id }), [])
 
@@ -109,7 +136,14 @@ export default function App() {
     dispatch({ type: 'transform', id, kind, axis, value })
   }
 
-  async function importScene(file: File) {
+  function startScene(scene: Scene) {
+    dispatch({ type: 'replace-scene', scene })
+    select(firstShape(scene))
+    setNotice(null)
+    location.hash = 'editor'
+  }
+
+  async function importScene(file: File, onReady?: (scene: Scene) => void) {
     const request = ++importRequest.current
 
     try {
@@ -117,6 +151,10 @@ export default function App() {
       const scene = deserializeScene(await file.text())
       if (request !== importRequest.current) return
 
+      if (onReady) {
+        onReady(scene)
+        return
+      }
       dispatch({ type: 'replace-scene', scene })
       setNotice({ message: 'Scene imported.', kind: 'success' })
     } catch (error) {
@@ -141,9 +179,14 @@ export default function App() {
     }
   }
 
+  if (!editing) {
+    return <Home scene={state.scene} onStart={startScene} onImport={importScene} saveStatus={saveStatus} notice={notice} />
+  }
+
   return (
     <Workspace
-      scene={state.scene}
+      tools={tools}
+      scene={scene}
       selectedId={state.selectedId}
       onSelect={select}
       onTransform={transformObject}
@@ -163,7 +206,8 @@ export default function App() {
     >
       <Suspense fallback={<div className="viewport-loading" role="status">Loading 3D viewport…</div>}>
         <Viewport
-          scene={state.scene}
+          tools={tools}
+          scene={scene}
           selectedId={state.selectedId}
           onSelect={select}
           cameraResetKey={state.cameraResetKey}
