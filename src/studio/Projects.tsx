@@ -28,7 +28,7 @@ type Props = {
 }
 
 function category(p: Project) {
-  return p.scene ? modelFor(p.scene.model).domain : 'Manual scene'
+  return p.scene ? modelFor(p.scene.model).domain : p.composition?.experiments.length ? 'Scientific composition' : 'Manual scene'
 }
 
 function Preview({ project }: { project: Project }) {

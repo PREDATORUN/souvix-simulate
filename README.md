@@ -46,3 +46,7 @@ Build with `npm ci` and `npm run build`. Serve the contents of `dist/` from the 
 Before public launch, set `VITE_SOUVIX_WEBSITE` to the verified official HTTPS address **at build time**. Settings also accepts a per-browser address. Use at most 56 characters without credentials, query or fragment. The repository contains no verified official URL. Until configured, every video carries the SOUVIX SIMULATE wordmark and emblem alone. Never put secrets in client environment variables.
 
 Check WebCodecs support on target devices. The export dialog tests each selected combination at runtime. Try WebM, a smaller frame size or PNG if an encoder is unavailable. Large videos are assembled in memory. The app does not send a job to a remote render service.
+
+## Reality Compiler 2.0
+
+See [implementation, supported capabilities, model assumptions and verified benchmark results](docs/REALITY_COMPILER_2.md).

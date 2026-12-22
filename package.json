@@ -10,7 +10,8 @@
     "build": "npm run typecheck && vite build",
     "preview": "vite preview",
     "test:browser": "node scripts/studio-checks.mjs",
-    "test:browser:export": "node scripts/studio-export-checks.mjs"
+    "test:browser:export": "node scripts/studio-export-checks.mjs",
+    "test:browser:compiler": "node scripts/compiler-checks.mjs"
   },
   "dependencies": {
     "@fontsource-variable/urbanist": "5.3.1",

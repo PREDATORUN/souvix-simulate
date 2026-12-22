@@ -57,6 +57,8 @@ export function projection(
     return add(origin, mul(ray, (z - origin[2]) / ray[2]))
   }
   return {
+    target,
+    perspective,
     right,
     up,
     back,

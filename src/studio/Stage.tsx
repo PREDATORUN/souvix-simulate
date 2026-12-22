@@ -1,10 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Vector3 } from 'three'
+import { worldMatrices } from './meshes'
 import { createRenderer } from './renderer'
 import type { Project, ManualObject } from './project'
 import type { V } from './types'
 
 export type Tool = 'Move' | 'Rotate' | 'Scale' | 'Pan'
 interface Props {
+  project: Project
   current: Project
   time: number
   selected: string
@@ -46,6 +49,7 @@ export default function Stage(props: Props) {
     const pointers = new Map<number, Point>()
     let start: ReturnType<typeof centre>, initial: Project, target: ManualObject | undefined
     let from: V,
+      worldZ=0,
       pan = false,
       patch: Partial<Project> | undefined,
       hit: string | null
@@ -61,12 +65,12 @@ export default function Stage(props: Props) {
       }
     }
     function resize() {
-      const { current, quality } = latest.current
+      const { project, quality } = latest.current
       const cap = quality === 'High' ? 2 : quality === 'Economy' ? 1 : innerWidth < 800 ? 1.25 : 1.6
       const ratio = Math.min(devicePixelRatio, cap, 2400 / Math.max(el.clientWidth, el.clientHeight))
       el.width = Math.max(1, Math.round(el.clientWidth * ratio))
       el.height = Math.max(1, Math.round(el.clientHeight * ratio))
-      draw(current)
+      r.draw(project, latest.current.time, latest.current.selected)
     }
     const observer = new ResizeObserver(resize)
     observer.observe(el)
@@ -81,7 +85,8 @@ export default function Stage(props: Props) {
       initial = { ...latest.current.current, ...patch }
       pan = !!start.span || e.button !== 0 || latest.current.tool === 'Pan'
       target = pan ? undefined : initial.objects.find((o) => o.id === hit)
-      from = r.unproject(start.x, start.y, target?.position[2] ?? 0)
+      worldZ=target?new Vector3().setFromMatrixPosition(worldMatrices(initial.objects).get(target.id)!).z:0
+      from = r.unproject(start.x,start.y,worldZ)
     }
     function drag(e: PointerEvent) {
       if (!pointers.has(e.pointerId)) return
@@ -103,8 +108,13 @@ export default function Stage(props: Props) {
           const [x, y, z] = obj.position
           obj.position = [x, y, clamp(z - dy * 7, -100, 100)]
         } else {
-          const to = r.unproject(point.x, point.y, obj.position[2])
-          obj.position = obj.position.map((n, i) => clamp(n + to[i] - from[i], -100, 100)) as V
+          const to = r.unproject(point.x, point.y, worldZ)
+          let delta = to.map((n,i)=>n-from[i]) as V
+          if(obj.parentId){
+            const inverse=worldMatrices(initial.objects).get(obj.parentId)!.clone().invert()
+            delta=new Vector3(...to).applyMatrix4(inverse).sub(new Vector3(...from).applyMatrix4(inverse)).toArray()
+          }
+          obj.position = obj.position.map((n, i) => clamp(n + delta[i], -100, 100)) as V
         }
         patch = { objects: initial.objects.map((o) => (o.id === obj.id ? obj : o)) }
       } else {
@@ -167,11 +177,11 @@ export default function Stage(props: Props) {
   }, [])
   useLayoutEffect(() => {
     try {
-      renderer.current?.draw({ ...props.current, keys: [] }, props.time, props.selected)
+      renderer.current?.draw(props.project, props.time, props.selected)
     } catch (e) {
       setError((e as Error).message)
     }
-  }, [props.current, props.time, props.selected])
+  }, [props.project, props.time, props.selected])
   useEffect(() => {
     setError('')
   }, [props.current.scene?.model])

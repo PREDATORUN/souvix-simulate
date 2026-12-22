@@ -12,6 +12,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { evaluate, modelFor } from './science'
+import { experimentFrame, experimentTime, type Experiment } from './composition'
 import { fmt, type Frame, type Metric, type ScienceScene } from './types'
 import { frameAt, modelTime, styles, type Project } from './project'
 import './inspector.css'
@@ -80,7 +81,7 @@ function NumberField({
           min={min}
           max={max}
           aria-label={label}
-          value={draft ?? value ?? ''}
+          value={draft ?? (value === null ? '' : Number(value.toPrecision(10)))}
           placeholder="Unknown"
           onChange={(e) => setDraft(e.currentTarget.value)}
           onKeyDown={(e) => {
@@ -190,6 +191,14 @@ function ManualProperties({ item, project, change, notify }: Props & { item: Man
       <Section title="Visual object" icon={DraftingCompass}>
         <TextField label="Object name" max={80} value={item.name} set={(name) => update({ name })} />
         <Surface value={{ color: item.color, material: item.material }} set={update} />
+        {item.geometry && <p>{item.geometry.kind === 'primitive' ? item.geometry.shape : item.geometry.kind}{item.parentId ? ' · Local transform within parent' : ''}</p>}
+        {project.version===2 && item.geometry?.kind!=='group' && <>
+          <label className="si-field">Texture<select aria-label="Texture" value={item.texture??''} onChange={e=>update({texture:(e.target.value||undefined) as Manual['texture']})}>
+            <option value="">Solid</option><option value="checker">Checker</option><option value="stripes">Stripes</option>
+          </select></label>
+          <NumberField label="Opacity" value={item.opacity??1} min={.05} max={1} notify={notify} set={opacity=>update({opacity})}/>
+          {item.geometry?.kind==='text' && <TextField label="Text content" max={160} value={item.geometry.text} set={text=>update({geometry:{kind:'text',text}})}/>}
+        </>}
       </Section>
       <Section title="Transform">
         {(['position', 'rotation', 'scale'] as const).map((key) => {
@@ -542,7 +551,7 @@ function Curve({ plot, cursor }: { plot: Plot; cursor?: number }) {
   )
 }
 
-function Graph({ scene, frame, t, end }: { scene: ScienceScene; frame: Frame; t: number; end: number }) {
+function Graph({ scene, frame, t, end, experiment }: { scene: ScienceScene; frame: Frame; t: number; end: number; experiment?:Experiment }) {
   const [chosen, choose] = useState('')
   const dynamic = modelFor(scene.model).dynamic
   const metric = frame.metrics.find((m) => m.key === chosen) ?? (frame.plot ? undefined : frame.metrics[0])
@@ -554,10 +563,10 @@ function Graph({ scene, frame, t, end }: { scene: ScienceScene; frame: Frame; t:
         ? undefined
         : Array.from({ length: 101 }, (_, i): [number, number | null] => {
             const seconds = (end * i) / 100
-            const sample = evaluate(scene, seconds).metrics.find((m) => m.key === key)
+            const sample = (experiment ? experimentFrame(experiment,seconds) : evaluate(scene, seconds)).metrics.find((m) => m.key === key)
             return [seconds, sample?.value ?? null]
           }),
-    [scene, end, key],
+    [scene, end, key, experiment],
   )
   const plot =
     points && metric
@@ -638,7 +647,7 @@ function Measurements({
   )
 }
 
-function Guide({ scene, frame }: { scene: ScienceScene; frame: Frame }) {
+function Guide({ scene, frame, experiment }: { scene: ScienceScene; frame: Frame; experiment?:Experiment }) {
   const def = modelFor(scene.model)
   return (
     <Section title="How it works" icon={BookOpen}>
@@ -647,7 +656,7 @@ function Guide({ scene, frame }: { scene: ScienceScene; frame: Frame }) {
           <strong>Set up the model</strong>
           <p>{def.summary}</p>
           {scene.assumptions.map((text, i) => (
-            <p key={i}>{text}</p>
+            <p key={i}>{experiment?.rate ? text.replace('One playback second represents 300 seconds.','One playback second represents '+fmt(experiment.rate)+' model seconds.') : text}</p>
           ))}
         </li>
         <li>
@@ -676,17 +685,20 @@ function Guide({ scene, frame }: { scene: ScienceScene; frame: Frame }) {
 
 type Tab = 'Edit' | 'Look' | 'Study'
 export default function Inspector(props: Props) {
-  const { project, selected, time } = props
+  const { project, selected, time, change } = props
   const { scene, mode } = project
+  const experiments = project.composition?.experiments ?? []
+  const experiment = experiments.find(e=>e.id===selected || selected.startsWith(e.id+'-')) ?? (!scene && !project.objects.some(o=>o.id===selected) ? experiments[0] : undefined)
+  const experimentResult = experiment && experimentFrame(experiment,time)
   const item = project.objects.find((o) => o.id === selected)
   const frame = useMemo(() => frameAt(project, time), [project, time])
   const [baseline, pin] = useState<ScienceScene>()
   const [tab, setTab] = useState<Tab>('Edit')
   const look =
-    selected === '$camera' || selected === '$annotation' || (!item && (mode === 'Creator' || !scene))
+    selected === '$camera' || selected === '$annotation' || (!item && !experiment && (mode === 'Creator' || !scene))
   useEffect(() => setTab(look ? 'Look' : 'Edit'), [selected, mode, project.id, scene?.model, look])
   useEffect(() => pin(undefined), [project.id, scene?.model])
-  const tabs: Tab[] = scene ? ['Edit', 'Look', 'Study'] : item ? ['Edit', 'Look'] : ['Look']
+  const tabs: Tab[] = scene || experiment ? ['Edit', 'Look', 'Study'] : item ? ['Edit', 'Look'] : ['Look']
   const active = tabs.includes(tab) ? tab : tabs[0]
   const t = modelTime(project, time)
   const solver = scene && modelFor(scene.model)
@@ -718,24 +730,53 @@ export default function Inspector(props: Props) {
             After {horizon} s of playback, the model holds its final state. Visual keys still play.
           </p>
         )}
+        {project.composition?.notes.map((note,i)=><p className="si-note" key={'composition-'+i}>{note}</p>)}
         {frame.notes.map((note, i) => (
           <p className="si-note" key={i}>
             {note}
           </p>
         ))}
+        {experiments.length > 1 && (
+          <Section title="Experiment comparison" icon={ArrowRightLeft}>
+            <table className="si-metrics"><tbody>
+              {experiments.map(e=>{
+                const f=experimentFrame(e,time)
+                const m=f.metrics.find(m=>m.key===(e.scene.model==='pendulum'?'period':e.scene.model==='projectile'?'range':e.scene.model==='wave'?'lambda':f.metrics[0]?.key))
+                return m && <tr key={e.id}><th>{e.label} · {m.label} ({m.unit})</th><td>{fmt(m.value)}</td></tr>
+              })}
+            </tbody></table>
+          </Section>
+        )}
         {active === 'Look' && <Composition {...props} frame={frame} />}
         {active === 'Edit' &&
           (item ? (
             <ManualProperties {...props} item={item} />
           ) : (
-            scene && (
+            experiment && experimentResult ? (
+              <>
+                <Section title={experiment.label} icon={SlidersHorizontal}><p>{modelFor(experiment.scene.model).name} · computed experiment</p></Section>
+                <Parameters {...props} selected={selected.slice(experiment.id.length+1)} scene={experiment.scene} change={(patch) => {
+                  if (!patch.scene || !project.composition) return
+                  const edited = patch.scene
+                  const waveCoupling = project.composition.coupling === 'wave-superposition'
+                  change({composition:{...project.composition,experiments:experiments.map(e=>e.id===experiment.id ? {...e, scene:edited} : waveCoupling ? {...e,scene:{...e.scene,parameters:{...e.scene.parameters,speed:edited.parameters.speed}}} : e)}})
+                }} />
+                <Measurements scene={experiment.scene} frame={experimentResult} t={experimentTime(experiment,time)} />
+              </>
+            ) : scene && (
               <>
                 <Parameters {...props} scene={scene} />
                 {metrics}
               </>
             )
           ))}
-        {active === 'Study' && scene && (
+        {active === 'Study' && experiment && experimentResult && (
+          <>
+            <Graph scene={experiment.scene} frame={experimentResult} t={time} end={project.duration} experiment={experiment} />
+            <Guide scene={experiment.scene} frame={experimentResult} experiment={experiment} />
+          </>
+        )}
+        {active === 'Study' && !experiment && scene && (
           <>
             <Graph scene={scene} frame={frame} t={t} end={modelTime(project, project.duration)} />
             <Guide scene={scene} frame={frame} />

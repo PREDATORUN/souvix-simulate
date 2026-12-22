@@ -1,5 +1,7 @@
+import { localPlan } from './local-planner'
+import { applyPlan, emptyPlan, experimentPlan } from './planning'
 import { evaluate, makeScene, modelFor, validateScientific } from './science'
-import { newProject, type Project, type ManualObject } from './project'
+import { newProject, validateProject, type Project, type ManualObject } from './project'
 import type { Parameter, ScienceScene } from './types'
 
 export class Clarify extends Error {
@@ -392,7 +394,7 @@ function reviseObject(text: string, project: Project, selected: string): Project
   const [, action, subject, tail] = match
   const shape = subject === 'cube' ? 'box' : subject === 'ball' ? 'sphere' : subject
   const useSelection = /^(it|selection|selected object)$/.test(shape)
-  const targets = project.objects.filter((o) => (useSelection ? o.id === selected : o.shape === shape))
+  const targets = project.objects.filter((o) => (useSelection ? o.id === selected : (o.geometry?.kind === 'primitive' ? o.geometry.shape : o.geometry ? '' : o.shape) === shape))
   const target = targets.length === 1 ? targets[0] : targets.find((o) => o.id === selected)
   if (!target)
     throw new Clarify(
@@ -412,7 +414,7 @@ function reviseObject(text: string, project: Project, selected: string): Project
   return { ...project, objects: project.objects.map((o) => (o.id === target.id ? revised : o)) }
 }
 
-export function compilePrompt(text: string, current?: Project, selected = '') {
+function compileLegacyPrompt(text: string, current?: Project, selected = '') {
   if (!text.trim() || text.length > 800)
     throw new Clarify('Describe one simulation in 800 characters or fewer.')
   const revised = current && reviseObject(text, current, selected)
@@ -460,4 +462,81 @@ export function compilePrompt(text: string, current?: Project, selected = '') {
   if (/\b2d\b/i.test(text)) p.camera = { ...p.camera, view: '2D' }
   if (/\b3d\b/i.test(text)) p.camera = { ...p.camera, view: '3D' }
   return p
+}
+
+// Plan complex requests before passing individual scientific clauses to the
+// existing validated solvers. A simple model or object retains the old entry point.
+export function compilePrompt(text: string, current?: Project, selected = ''): Project {
+  if (!text.trim() || text.length > 800) throw new Clarify('Describe a scene in 800 characters or fewer.')
+  const context = current && (current.scene || current.objects.length || current.composition?.experiments.length) ? current : undefined
+  const simple = /^(?:add |create |draw |make )?(?:a |an )?(?:(?:red|green|blue|purple|yellow|orange) )?(?:cube|box|cylinder|ring|sphere|ball)\.?$/i.test(text.trim())
+  if (simple) return compileLegacyPrompt(text, current, selected)
+  if (context) {
+    const revised = reviseObject(text, context, selected)
+    if (revised) {
+      if(context.version===2 && context.keys.length){
+        revised.keys=context.keys.map(k=>({...k,poses:Object.fromEntries(Object.entries(k.poses).map(([id,pose])=>{
+          const before=context.objects.find(o=>o.id===id),after=revised.objects.find(o=>o.id===id)
+          if(!before||!after)return [id,pose]
+          return [id,{...pose,color:before.color===after.color?pose.color:after.color,
+            position:pose.position.map((n,i)=>n+after.position[i]-before.position[i]) as ManualObject['position'],
+            rotation:pose.rotation.map((n,i)=>n+after.rotation[i]-before.rotation[i]) as ManualObject['rotation']}]
+        }))}))
+      }
+      return validateProject(revised)
+    }
+  }
+  const compound = /compare|different lengths|different angles|interference|\b(?:two|three|multiple|another) pendulums?\b|earth.*moon|moon.*earth|motor|molecul|atoms? and bonds?|h2o|co2|ch4|surface.*=|diagram|flowchart|spiral|\barch\b|\b(?:cinematic|blueprint|monochrome|pastel|laboratory)\b|camera.*(?:orbit|mov)|assembl|\d+\s*-?\s*seconds?/i
+  if (compound.test(text) || context?.composition) {
+    const plan = localPlan(text, context, selected)
+    if (plan) {
+      plan.overlays = [...new Map(plan.overlays.map((o) => [o.key, o])).values()]
+      return applyPlan(plan, current)
+    }
+  }
+  if (context && /^add (?:a |an |another )?/i.test(text)) {
+    try {
+      const scene = compileScience(text).scene
+      if (context.scene?.model !== scene.model || context.composition?.experiments.length) {
+        const plan = emptyPlan()
+        plan.promotePrimary = !!context.scene
+        plan.experiments.push(experimentPlan('experiment-'+crypto.randomUUID(),scene.model,scene.title,scene.parameters,[Math.max(0,...(context.composition?.experiments.map(e=>e.offset[0])??[]))+8,0,0],palette[1]))
+        plan.notes.push('Independent scientific component. It shares playback time with the other scene elements.')
+        return applyPlan(plan,current)
+      }
+    } catch { /* Visual additions and invalid requests continue through the other interpreters. */ }
+  }
+  try {
+    const p = compileLegacyPrompt(text, current, selected)
+    if (p.scene?.model === 'surface' && /cross.section/i.test(text)) {
+      p.show.graph = p.show.equations = true
+      p.camera.view = '3D'
+      p.version = 2
+      p.composition = {version:2,source:'local',experiments:[],coupling:'independent',notes:['Analytic surface sampled into a mesh. The highlighted curve and graph are computed cross sections through the probe coordinate.']}
+    }
+    return p
+  } catch (error) {
+    // Independent model clauses must each pass their original solver validator.
+    if (!context && /compare|alongside|side.by.side|independent|\band\b/i.test(text)) {
+      const clauses = text.replace(/^compare\s+/i, '').split(/\s+(?:alongside|versus|vs\.?|and|with)\s+/i)
+      if (clauses.length >= 2 && clauses.length <= 4) {
+        try {
+          const scenes = clauses.map((clause) => compileScience(clause).scene)
+          const plan = emptyPlan()
+          plan.title = 'Independent experiments'
+          plan.duration = Math.max(...scenes.map((s) => modelFor(s.model).duration / (modelFor(s.model).rate ?? 1)))
+          plan.experiments = scenes.map((s,i) => experimentPlan('experiment-'+i,s.model,s.title,s.parameters,[(i-(scenes.length-1)/2)*8,0,0],palette[i]))
+          plan.notes = ['Each experiment is independently computed. The components do not exchange forces or energy.']
+          plan.overlays.push({key:'graph',visible:true})
+          return applyPlan(plan, current)
+        } catch { /* Retain the original diagnostic if decomposition fails. */ }
+      }
+    }
+    const plan = localPlan(text, context, selected)
+    if (plan) {
+      plan.overlays = [...new Map(plan.overlays.map((o) => [o.key, o])).values()]
+      return applyPlan(plan, current)
+    }
+    throw error
+  }
 }

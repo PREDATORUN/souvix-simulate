@@ -40,6 +40,8 @@ export async function standalone(
   signal.throwIfAborted()
   // Imported titles and labels must never be parsed as HTML, even inside a
   // script data block. A replacer function also preserves literal dollar signs.
-  const data = JSON.stringify({ copy, frames, assumptions: model?.assumptions ?? [] })
+  const assumptions = [...(model?.assumptions ?? []),...(copy.composition?.notes??[]),
+    ...(copy.composition?.experiments.flatMap(e=>e.scene.assumptions.map(a=>e.label+' · '+(e.rate?a.replace('One playback second represents 300 seconds.','One playback second represents '+fmt(e.rate)+' model seconds.'):a)))??[])]
+  const data = JSON.stringify({ copy, frames, assumptions })
   return shell.replace('__PRESENTATION__', () => data.replaceAll('<', '\\u003c'))
 }

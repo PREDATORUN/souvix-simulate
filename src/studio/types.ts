@@ -98,7 +98,7 @@ export interface Frame {
   description: string
   bounds?: number
   particles?: { points: V[]; color: string; radius: number; entity: string }
-  plot?: { label: string; xLabel: string; yLabel: string; points: [number, number | null][] }
+  plot?: { label: string; xLabel: string; yLabel: string; points: [number, number | null][]; series?: {label: string; color: string; points: [number, number | null][]}[] }
 }
 
 export function base(): Frame {

@@ -25,6 +25,7 @@ export function overlays(
   equation: string,
   plot?: Plot,
   cursor?: number,
+  comparison: string[] = [],
 ) {
   const night = dark(p.background)
   const paper = night ? '#151b2d' : '#ffffff',
@@ -44,6 +45,16 @@ export function overlays(
     ctx.stroke(path)
     occupied.push(rect)
     return path
+  }
+  if(p.version===2){
+    const kind=p.scene || p.composition?.experiments.length
+      ? (p.objects.length?'Computed experiments · illustrative geometry':'Computed experiment'+((p.composition?.experiments.length??0)>1?'s':''))
+      : 'Conceptual illustration'
+    ctx.font='700 11px '+font
+    const w=Math.min(width*.54,ctx.measureText(kind).width+18)
+    card({x:width*.035,y:height*.035,w,h:23},7)
+    ctx.fillStyle=ink
+    ctx.fillText(kind,width*.035+w/2,height*.035+11.5,w-12)
   }
   if (p.show.axes) {
     const x = width - 52,
@@ -92,7 +103,8 @@ export function overlays(
       h = 130,
       x = width * 0.034,
       y = height * 0.964 - h
-    const valid = plot.points.filter((v) => v[1] !== null && Number.isFinite(v[1])) as [number, number][]
+    const series = plot.series ?? [{label: plot.label,color: accent,points: plot.points}]
+    const valid = series.flatMap(s => s.points).filter((v) => v[1] !== null && Number.isFinite(v[1])) as [number, number][]
     if (valid.length) {
       card({ x, y, w, h })
       const xs = valid.map((v) => v[0]),
@@ -116,26 +128,28 @@ export function overlays(
             { x: right, y: v },
           ]),
         )
-      ctx.beginPath()
-      let pen = false
-      for (const [u, v] of plot.points) {
-        if (v === null || !Number.isFinite(v)) {
-          pen = false
-          continue
-        }
-        if (pen) ctx.lineTo(tx(u), ty(v))
-        else ctx.moveTo(tx(u), ty(v))
-        pen = true
-      }
-      ctx.strokeStyle = accent
-      ctx.lineWidth = 2.25
-      ctx.stroke()
-      if (cursor !== undefined) {
-        const [u, v] = valid.reduce((a, b) => (Math.abs(a[0] - cursor) < Math.abs(b[0] - cursor) ? a : b))
-        ctx.fillStyle = accent
+      for (const trace of series) {
         ctx.beginPath()
-        ctx.arc(tx(u), ty(v), 4, 0, Math.PI * 2)
-        ctx.fill()
+        let pen = false
+        for (const [u, v] of trace.points) {
+          if (v === null || !Number.isFinite(v)) { pen = false; continue }
+          if (pen) ctx.lineTo(tx(u), ty(v))
+          else ctx.moveTo(tx(u), ty(v))
+          pen = true
+        }
+        ctx.strokeStyle = trace.color
+        ctx.lineWidth = 2.25
+        ctx.stroke()
+        if (cursor !== undefined) {
+          const samples = trace.points.filter((pt): pt is [number,number] => pt[1] !== null)
+          if (samples.length) {
+            const [u, v] = samples.reduce((a, b) => Math.abs(a[0] - cursor) < Math.abs(b[0] - cursor) ? a : b)
+            ctx.fillStyle = trace.color
+            ctx.beginPath()
+            ctx.arc(tx(u), ty(v), 4, 0, Math.PI * 2)
+            ctx.fill()
+          }
+        }
       }
       ctx.fillStyle = ink
       ctx.font = '700 13px ' + font
@@ -146,8 +160,16 @@ export function overlays(
         w - 20,
       )
       ctx.font = '600 12px ' + font
-      ctx.fillText(plot.xLabel + '   ' + fmt(a) + ' … ' + fmt(b), x + w / 2, y + h - 15, w - 20)
+      ctx.fillText((plot.series && plot.series.length > 1 ? plot.series.map(s=>s.label).join(' · ') + ' | ' : '') + plot.xLabel + '   ' + fmt(a) + ' … ' + fmt(b), x + w / 2, y + h - 15, w - 20)
     }
+  }
+  if (comparison.length && p.show.graph) {
+    const lines = comparison.slice(0,6)
+    const w=Math.min(260,width*.48),h=14+lines.length*20,x=width-w-width*.035,y=height*.035
+    card({x,y,w,h})
+    ctx.textAlign='left';ctx.fillStyle=ink;ctx.font='700 12px '+font
+    lines.forEach((text,i)=>ctx.fillText(text,x+9,y+15+i*20,w-18))
+    ctx.textAlign='center'
   }
   const annotation = p.annotation
   if (annotation.text.trim()) {

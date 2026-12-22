@@ -104,7 +104,7 @@ function loadReference(file: File) {
 }
 
 export default function Studio({ project: p, persist, open, status, quality, website, notify }: Props) {
-  const [selected, select] = useState(p.scene?.entities[0]?.id ?? p.objects[0]?.id ?? '')
+  const [selected, select] = useState(p.scene?.entities[0]?.id ?? p.composition?.experiments[0]?.id ?? p.objects[0]?.id ?? '')
   const [tool, setTool] = useState<Tool>('Move')
   const [focus, focusMode] = useState(false),
     [menu, showMenu] = useState(false),
@@ -124,7 +124,7 @@ export default function Studio({ project: p, persist, open, status, quality, web
   const current = useMemo(() => sample(p, time), [p, time])
   const item = current.objects.find((o) => o.id === selected)
   const frame = useMemo(() => frameAt(p, time), [p, time])
-  const entity = p.scene?.entities.find((e) => e.id === selected)
+  const entity = p.scene?.entities.find((e) => e.id === selected) ?? p.composition?.experiments.flatMap(e=>e.scene.entities.map(v=>({...v,id:e.id+'-'+v.id}))).find(e=>e.id===selected)
   const canIsolate = frame.vectors.some((v) => v.entity === selected && v.unit === 'N')
   const assembly = useRef<HTMLDivElement>(null)
   const drawerRef = useRef<number>(0)
@@ -228,31 +228,42 @@ export default function Studio({ project: p, persist, open, status, quality, web
     }
   }
   function add(object: ManualObject) {
-    if (current.objects.length >= 50) {
-      notify('The scene has reached 50 visual objects.')
+    if (current.objects.length >= (p.version === 2 ? 160 : 50)) {
+      notify('The scene has reached its visual object limit.')
       return
     }
     change({ objects: [...current.objects, object], fbd: '' })
     pick(object.id)
     if (compact) setSheet(undefined)
   }
+  function descendants(id: string) {
+    const ids = new Set([id])
+    for (let i=0;i<8;i++) for (const o of current.objects) if (o.parentId && ids.has(o.parentId)) ids.add(o.id)
+    return ids
+  }
   function duplicate() {
     if (!item) return
-    add({
-      ...item,
-      id: 'obj-' + crypto.randomUUID(),
-      name: item.name.slice(0, 73) + ' (copy)',
-      position: [Math.min(100, item.position[0] + 0.8), item.position[1], item.position[2]],
-    })
+    const ids = descendants(item.id)
+    const replacements = new Map([...ids].map(id => [id, 'obj-' + crypto.randomUUID()]))
+    const copies = current.objects.filter(o=>ids.has(o.id)).map(o=>({
+      ...o,
+      id: replacements.get(o.id)!,
+      ...(o.parentId ? {parentId: replacements.get(o.parentId) ?? o.parentId} : {}),
+      ...(o.id === item.id ? {name:o.name.slice(0,73)+' (copy)', position:[Math.min(100,o.position[0]+.8),o.position[1],o.position[2]] as ManualObject['position']} : {}),
+    }))
+    change({objects:[...current.objects,...copies],fbd:''})
+    pick(replacements.get(item.id)!)
   }
   function remove() {
     if (!item) return
-    change({ objects: current.objects.filter((o) => o.id !== item.id) })
+    const ids = descendants(item.id)
+    change({ objects: current.objects.filter((o) => !ids.has(o.id)) })
     select('')
   }
   function apply(result: Project) {
+    clock.stop()
     if (result.id !== p.id) {
-      if (!p.scene && !p.objects.length && !p.keys.length) {
+      if (!p.scene && !p.objects.length && !p.keys.length && !p.composition?.experiments.length) {
         commit({
           ...result,
           id: p.id,
@@ -260,11 +271,18 @@ export default function Studio({ project: p, persist, open, status, quality, web
           mode: p.mode,
           title: p.title === 'Untitled scene' ? result.title : p.title,
         })
-        select(result.scene?.entities[0]?.id ?? '')
+        select(result.scene?.entities[0]?.id ?? result.composition?.experiments[0]?.id ?? result.objects[0]?.id ?? '')
       } else {
         open(result)
         notify('New project created. Your previous scene is in My Projects.')
       }
+      return
+    }
+    if (result.version === 2 || p.version === 2) {
+      commit(result)
+      const added = result.objects.find((o) => !p.objects.some((old) => old.id === o.id))
+      const experiment = result.composition?.experiments.find(e => !p.composition?.experiments.some(old => old.id === e.id))
+      if (added || experiment) select(added?.id ?? experiment!.id)
       return
     }
     if (result.objects.length !== p.objects.length) add(result.objects[result.objects.length - 1])
@@ -498,11 +516,23 @@ export default function Studio({ project: p, persist, open, status, quality, web
                 ))}
               </>
             )}
+            {p.composition?.experiments.map(e => (
+              <div key={e.id}>
+                <h3>{e.label} · {modelFor(e.scene.model).name}</h3>
+                <button className="layer" aria-pressed={selected === e.id} onClick={() => pick(e.id,true)}><Orbit /> Parameters & results</button>
+                {e.scene.entities.map(entity => (
+                  <button key={entity.id} className="layer" aria-pressed={selected === e.id+'-'+entity.id} onClick={() => pick(e.id+'-'+entity.id,true)}>
+                    <Orbit /> {e.names?.[entity.id] ?? entity.label}
+                  </button>
+                ))}
+              </div>
+            ))}
             <h3>Visual objects</h3>
             {p.objects.map((o) => (
               <button
                 key={o.id}
                 className="layer"
+                style={{paddingLeft: o.parentId ? 22 : undefined}}
                 aria-pressed={selected === o.id}
                 onClick={() => pick(o.id, true)}
               >
@@ -583,9 +613,9 @@ export default function Studio({ project: p, persist, open, status, quality, web
               </div>
             )}
             <p className="relation">
-              {p.scene
-                ? 'Computed model · visual objects are independent.'
-                : 'Manual scene · no physics solver.'}{' '}
+              {p.scene || p.composition?.experiments.length
+                ? 'Computed experiments · visual objects are illustrative.'
+                : 'Conceptual scene · editable visual geometry.'}{' '}
               References are guides only.
             </p>
           </div>
@@ -669,6 +699,7 @@ export default function Studio({ project: p, persist, open, status, quality, web
           )}
           <div className="surface">
             <Stage
+              project={p}
               current={current}
               selected={focus ? '' : selected}
               time={time}
@@ -686,7 +717,7 @@ export default function Studio({ project: p, persist, open, status, quality, web
                 </span>
               </button>
             )}
-            {!focus && !p.scene && !p.objects.length && (
+            {!focus && !p.scene && !p.objects.length && !p.composition?.experiments.length && (
               <div className="empty-scene">
                 <Box size={40} />
                 <strong>Add a shape to begin</strong>
@@ -705,7 +736,7 @@ export default function Studio({ project: p, persist, open, status, quality, web
               </button>
             )}
           </div>
-          {!focus && <Composer project={current} selected={selected} apply={apply} />}
+          {!focus && <Composer project={p.version === 2 ? p : current} selected={selected} apply={apply} />}
           <Timeline clock={clock} current={current} change={change} focus={focus} />
         </main>
         <aside className="dock properties" hidden={!panelOpen('right')} aria-label="Inspector panel">

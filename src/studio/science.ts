@@ -64,10 +64,10 @@ export function makeScene(id: string, overrides: Record<string, number> = {}): S
     assumptions: m.assumptions,
   })
 }
-export function evaluate(s: ScienceScene, time: number): Frame {
+export function evaluate(s: ScienceScene, time: number, periodicOrbit = false): Frame {
   if (!Number.isFinite(time) || time < 0) throw Error('Time must be finite and nonnegative.')
   const m = modelFor(s.model)
-  const f = m.compute(s, Math.min(time, m.duration))
+  const f = m.compute(s, periodicOrbit && s.model === 'orbit' ? time : Math.min(time, m.duration))
   if (
     f.metrics.some((n) => n.value !== null && !Number.isFinite(n.value)) ||
     f.objects.some((o) => ![...o.position, ...o.size].every(Number.isFinite)) ||

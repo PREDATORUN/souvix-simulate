@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { base, ScientificSchema, type ScienceScene, type V } from './types'
 import { evaluate, modelFor, validateScientific } from './science'
+import { comparisonFrame, compositionSchema, geometrySchema, validateComposition } from './composition'
 
 export const styles = {
   Pastel: '#edf1ff',
@@ -26,6 +27,11 @@ const manual = pose.extend({
   id,
   name: z.string().trim().min(1).max(80),
   shape: z.enum(['sphere', 'box', 'cylinder', 'ring']),
+  parentId: id.optional(),
+  geometry: geometrySchema.optional(),
+  opacity: bounded(0.05, 1).optional(),
+  texture: z.enum(['checker','stripes']).optional(),
+  label: z.boolean().optional(),
 })
 const presentation = z.strictObject({
   camera: z.strictObject({
@@ -49,14 +55,15 @@ const keyframe = presentation.extend({
   labels: z.boolean(),
 })
 const schema = presentation.extend({
-  version: z.literal(1),
+  version: z.union([z.literal(1), z.literal(2)]),
+  composition: compositionSchema.optional(),
   kind: z.literal('simulate'),
   id,
   title: z.string().trim().min(1).max(120),
   updated: z.number().int().nonnegative().max(8640000000000000),
   mode: z.enum(['Educator', 'Creator', 'Research']),
   scene: ScientificSchema.nullable(),
-  objects: z.array(manual).max(50),
+  objects: z.array(manual).max(160),
   style: z.enum(['Pastel', 'Laboratory', 'Cinematic', 'Blueprint', 'Monochrome']),
   duration: bounded(0.1, 120),
   keys: z.array(keyframe).max(120),
@@ -99,21 +106,63 @@ export function validateProject(input: unknown): Project {
     s.assumptions = [...modelFor(s.model).assumptions]
     p.scene = s
   }
+  if (p.version === 1 && (p.composition || p.objects.some((o) => o.parentId || o.geometry || o.opacity !== undefined || o.texture || o.label !== undefined)))
+    throw Error('Compositional objects require project version 2.')
+  if (p.version === 1 && p.objects.length > 50) throw Error('Version 1 supports 50 objects.')
+  if (p.composition) validateComposition(p.composition)
   const entities = new Set(p.scene?.entities.map((e) => e.id))
+  for (const e of p.composition?.experiments ?? [])
+    for (const entity of e.scene.entities) {
+      const key = e.id + '-' + entity.id
+      if (entities.has(key)) throw Error('Duplicate scientific entity identity.')
+      entities.add(key)
+    }
   if (
     p.fbd &&
     (!entities.has(p.fbd) || !frameAt(p, 0).vectors.some((v) => v.entity === p.fbd && v.unit === 'N'))
   )
     throw Error('Unknown free-body selection.')
   const manualIds = new Set(p.objects.map((o) => o.id))
+  if (p.composition?.experiments.some(e=>manualIds.has(e.id)||entities.has(e.id))) throw Error('Experiment identity conflicts with another entity.')
   if (manualIds.size !== p.objects.length || p.objects.some((o) => entities.has(o.id)))
     throw Error('Each object needs a unique identity.')
+  const byId = new Map(p.objects.map((o) => [o.id, o]))
+  let geometryBudget = 0
+  for (const object of p.objects) {
+    const seen = new Set([object.id])
+    let ancestor = object.parentId
+    let scale = Math.max(...object.scale)
+    while (ancestor) {
+      const parent = byId.get(ancestor)
+      if (!parent || seen.has(ancestor) || seen.size >= 8) throw Error('Invalid object hierarchy (missing parent, cycle or excessive depth).')
+      seen.add(ancestor)
+      scale *= Math.max(...parent.scale)
+      if(scale>1000)throw Error('Nested object scale exceeds the scene limit.')
+      ancestor = parent.parentId
+    }
+    const g = object.geometry
+    if (g?.kind === 'surface' && g.rows * g.columns !== g.points.length) throw Error('Surface grid dimensions must match its vertices.')
+    if (g?.kind === 'tube' && g.points.every((point) => point.every((n, i) => n === g.points[0][i]))) throw Error('A tube needs distinct points.')
+    geometryBudget += g?.kind === 'group' || g?.kind === 'text' ? 0 : g?.kind === 'surface' ? g.points.length * 2 : g?.kind === 'tube' ? g.points.length * 16 : g?.kind === 'lathe' ? g.profile.length * 48 : 1200
+  }
+  if (geometryBudget > 100000 || p.keys.reduce((n, key) => n + Object.keys(key.poses).length, 0) > 12000)
+    throw Error('Scene geometry or animation complexity exceeds the rendering budget.')
   for (const snapshot of [p, ...p.keys])
     if (Object.keys(snapshot.appearance).some((k) => !entities.has(k)))
       throw Error('Unknown appearance target.')
   for (const [index, key] of p.keys.entries()) {
     if (key.time > p.duration || (index > 0 && key.time <= p.keys[index - 1].time))
       throw Error('Keyframes must be ordered and inside the timeline.')
+    for (const object of p.objects) {
+      let scale = Math.max(...(key.poses[object.id]?.scale ?? object.scale))
+      let parent = object.parentId
+      while(parent){
+        const ancestor=byId.get(parent)!
+        scale*=Math.max(...(key.poses[parent]?.scale ?? ancestor.scale))
+        if(scale>1000)throw Error('Animated hierarchy scale exceeds the scene limit.')
+        parent=ancestor.parentId
+      }
+    }
     if (Object.keys(key.poses).some((k) => !manualIds.has(k)))
       throw Error('Only manual objects can have transform tracks.')
   }
@@ -166,7 +215,18 @@ export function modelTime(p: Project, t: number) {
   return Math.min(def.duration, Math.max(0, t) * (def.rate ?? 1))
 }
 export function frameAt(p: Project, time: number) {
-  return p.scene ? evaluate(p.scene, modelTime(p, time)) : base()
+  const primary = p.scene ? evaluate(p.scene, modelTime(p, time)) : base()
+  if (!p.composition?.experiments.length) return primary
+  const other = comparisonFrame(p.composition, time)
+  return {
+    ...primary,
+    objects: [...primary.objects, ...other.objects],
+    paths: [...primary.paths, ...other.paths],
+    vectors: [...primary.vectors, ...other.vectors],
+    metrics: [...primary.metrics, ...other.metrics],
+    equations: [...primary.equations, ...other.equations],
+    plot: primary.plot ?? other.plot,
+  }
 }
 export function snapshot(p: Project, time: number): Key {
   const { camera, appearance, annotation, light, background } = p
