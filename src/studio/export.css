@@ -1,0 +1,169 @@
+dialog.sx-export {
+  width: min(780px, 94vw);
+  max-width: none;
+  max-height: 94dvh;
+  padding: clamp(16px, 3vw, 28px);
+  margin: auto;
+  overflow: auto;
+  color: var(--ink);
+  background: var(--paper);
+  border: 0;
+  border-radius: 26px;
+  box-shadow: 0 28px 90px #11152230;
+  font-size: 15px;
+}
+.sx-export::backdrop {
+  background: #10142b63;
+}
+.sx-export > header,
+.sx-export > footer,
+.sx-export fieldset > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sx-export > header {
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+.sx-export h2 {
+  margin: 0;
+  font-size: 25px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+.sx-export button,
+.sx-export a,
+.sx-export select {
+  min-height: 44px;
+  min-width: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  background: var(--canvas);
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+}
+.sx-export button:disabled {
+  opacity: 0.46;
+  cursor: default;
+}
+.sx-export button:enabled:hover,
+.sx-export a:hover {
+  border-color: var(--purple);
+}
+.sx-export button[aria-pressed='true'] {
+  background: #b9aeff;
+  color: #111522;
+}
+.sx-export > header button {
+  border-radius: 100%;
+}
+.sx-export-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.18fr) minmax(284px, 1fr);
+  gap: 22px;
+}
+.sx-export figure {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  justify-items: center;
+  align-items: center;
+  background: var(--canvas);
+  border-radius: 18px;
+  padding: 12px;
+  gap: 12px;
+  margin: 0;
+}
+.sx-export :is(canvas, img, video) {
+  display: block;
+  object-fit: contain;
+  max-width: 100%;
+  max-height: min(42dvh, 330px);
+  border-radius: 8px;
+}
+.sx-export figcaption {
+  font-size: 13px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.sx-export fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  font-size: 14px;
+  min-width: 0;
+}
+.sx-export fieldset > div {
+  margin: 7px 0 17px;
+}
+.sx-export fieldset > div > * {
+  flex: 1 1 0;
+}
+.sx-export fieldset button {
+  padding: 0 3px;
+}
+.sx-export :is(legend, fieldset > span, label) {
+  font-weight: 750;
+  padding: 0;
+}
+.sx-export .sx-export-sizes {
+  margin-top: 0;
+}
+.sx-export select {
+  display: block;
+  width: 100%;
+  margin-top: 7px;
+  padding: 0 8px;
+}
+.sx-export p {
+  margin: 0;
+  line-height: 1.45;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.sx-export [role='alert'] {
+  margin-top: 12px;
+  color: var(--ink);
+  font-weight: 650;
+}
+.sx-export > footer {
+  margin-top: 18px;
+  justify-content: end;
+}
+.sx-export > footer :is(button, a) {
+  padding: 0 18px;
+  border-radius: 99px;
+  background: var(--ink);
+  color: var(--paper);
+  text-decoration: none;
+}
+.sx-export progress {
+  flex: 1;
+  accent-color: var(--purple);
+  height: 12px;
+  min-width: 30px;
+}
+@media (max-width: 680px) {
+  .sx-export-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .sx-export :is(canvas, img, video) {
+    max-height: min(26dvh, 210px);
+  }
+  .sx-export fieldset > div {
+    margin-bottom: 12px;
+  }
+  .sx-export > footer > :only-child {
+    width: 100%;
+  }
+  .sx-export > footer,
+  .sx-export > header {
+    gap: 5px;
+  }
+}

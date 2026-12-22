@@ -106,13 +106,13 @@ export function Home({ onCompile, scene, saveStatus, notice, onStart, onImport }
     }}>
       <header className="home-bar">
         <div className="home-width">
-          <div className="brand">
+          <a className="brand" href="./" aria-label="Back to Creator Studio" title="Back to Creator Studio">
             <svg width="35" height="36" viewBox="0 0 36 36" fill="currentColor" aria-hidden="true">
               <path d="M2 10 18 1l16 9-16 9z" />
               <path d="M2 13l16 9 16-9v5l-16 9-16-9zM2 21l16 9 16-9v5l-16 9-16-9z" />
             </svg>
             <strong>Souvix</strong> Simulate
-          </div>
+          </a>
           <button className="guide" onClick={() => setPanel('Quick guide')} aria-label="Quick guide">
             <BookOpen /><span>Quick guide</span>
           </button>

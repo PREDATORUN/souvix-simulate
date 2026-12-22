@@ -1,0 +1,264 @@
+.sp-library {
+  width: min(100%, 1260px);
+  margin: 0 auto;
+  padding: clamp(18px, 3vw, 48px) clamp(14px, 3vw, 40px) 110px;
+  color: var(--ink);
+}
+.sp-library > header,
+.sp-create,
+.sp-filters,
+.sp-filters label,
+.sp-modal header,
+.sp-modal footer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.sp-library > header {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 18px;
+}
+.sp-library h1 {
+  font-size: clamp(34px, 4vw, 52px);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1.1;
+  margin: 0;
+}
+.sp-library p,
+.sp-modal p {
+  color: var(--muted);
+  margin: 8px 0 0;
+  font-size: 16px;
+  line-height: 1.45;
+}
+.sp-library button,
+.sp-modal button {
+  color: var(--ink);
+  background: var(--paper);
+  border-radius: 99px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  min-width: 46px;
+  border: 1px solid transparent;
+  font: inherit;
+  font-weight: 700;
+  padding: 0 18px;
+  cursor: pointer;
+}
+.sp-library button:enabled:hover,
+.sp-modal button:enabled:hover {
+  border-color: var(--purple);
+}
+.sp-modal button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.sp-library .sp-primary,
+.sp-modal .sp-primary {
+  background: var(--ink);
+  color: var(--paper);
+}
+.sp-filters {
+  margin: 32px 0 18px;
+}
+.sp-filters label,
+.sp-filters select,
+.sp-modal input {
+  min-height: 46px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--paper);
+  color: var(--ink);
+  padding: 0 14px;
+  font: inherit;
+  font-size: 16px;
+}
+.sp-filters label {
+  flex: 1;
+  color: var(--muted);
+  min-width: 0;
+}
+.sp-filters label:focus-within {
+  outline: 2px solid var(--purple);
+}
+.sp-filters select {
+  max-width: 48%;
+}
+.sp-filters input {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  outline: 0;
+  border: none;
+  color: var(--ink);
+  background: transparent;
+  font: inherit;
+}
+.sp-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 265px), 1fr));
+  gap: 18px;
+}
+.sp-grid article {
+  position: relative;
+  min-width: 0;
+}
+.sp-library .sp-open {
+  display: block;
+  width: 100%;
+  padding: 8px;
+  border-radius: 24px;
+  text-align: left;
+}
+.sp-open canvas:not([hidden]) {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 16px;
+}
+.sp-detail {
+  display: grid;
+  gap: 5px;
+  padding: 16px 48px 12px 12px;
+  font-weight: 550;
+}
+.sp-detail > * {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sp-detail small,
+.sp-detail time {
+  font-size: 13px;
+  color: var(--muted);
+}
+.sp-detail strong {
+  font-size: 20px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+}
+.sp-library .sp-more {
+  position: absolute;
+  bottom: 32px;
+  right: 9px;
+  padding: 0;
+}
+.sp-library .sp-next {
+  display: flex;
+  margin: 24px auto;
+}
+.sp-empty {
+  margin-top: 30px;
+  border-radius: 26px;
+  background: var(--paper);
+  text-align: center;
+  padding: 70px 20px;
+}
+.sp-empty > svg {
+  color: #111522;
+  background: #b9aeff;
+  width: 94px;
+  height: 94px;
+  padding: 20px;
+  transform: rotate(-8deg);
+  border-radius: 26px;
+}
+.sp-empty h2 {
+  font-size: 26px;
+  letter-spacing: -0.03em;
+  margin: 22px 0 6px;
+}
+.sp-empty button {
+  background: var(--canvas);
+}
+.sp-modal {
+  background: var(--paper);
+  color: var(--ink);
+  border: none;
+  border-radius: 24px;
+  width: min(390px, 94vw);
+  margin: auto;
+  max-height: 90dvh;
+  overflow: auto;
+  padding: 20px;
+}
+.sp-modal::backdrop {
+  background: #11152266;
+}
+.sp-modal header {
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+.sp-modal header button {
+  padding: 0;
+  background: var(--canvas);
+}
+.sp-modal h2 {
+  font-size: 23px;
+  margin: 0;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.sp-modal progress {
+  width: 100%;
+  accent-color: var(--purple);
+  margin-top: 12px;
+}
+.sp-modal footer {
+  margin-top: 16px;
+  justify-content: flex-end;
+  gap: 2px;
+}
+.sp-modal input {
+  margin: 12px 0;
+  display: block;
+  width: 100%;
+}
+.sp-options {
+  display: grid;
+  gap: 6px;
+}
+.sp-options button {
+  background: var(--canvas);
+  justify-content: flex-start;
+  border-radius: 12px;
+  padding: 0 12px;
+}
+.sp-options svg {
+  width: 19px;
+  height: 19px;
+}
+.sp-modal .sp-remove {
+  color: #982036;
+  background: #fff0f3;
+}
+.sp-modal .sp-danger {
+  color: white;
+  background: #982036;
+}
+.sp-modal [role='alert'] {
+  color: var(--ink);
+  font-weight: 650;
+}
+@media (max-width: 540px) {
+  .sp-filters {
+    align-items: stretch;
+    flex-direction: column;
+    margin-top: 20px;
+  }
+  .sp-filters select {
+    max-width: 100%;
+  }
+  .sp-create {
+    width: 100%;
+  }
+  .sp-create button {
+    padding: 0 12px;
+    flex: auto;
+  }
+}

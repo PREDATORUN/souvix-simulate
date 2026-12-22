@@ -60,7 +60,7 @@
   justify-content: space-between;
 }
 .home-bar .home-width { height: 80px; }
-.brand { font-size: 21px; letter-spacing: -.05em; gap: 5px; margin-right: auto; }
+.brand { text-decoration: none; color: inherit; font-size: 21px; letter-spacing: -.05em; gap: 5px; margin-right: auto; }
 .brand svg { color: var(--accent); margin-right: 6px; }
 .brand strong { font-weight: 760; }
 .home .guide { height: 42px; font-weight: 550; }
