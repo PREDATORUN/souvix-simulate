@@ -9,7 +9,7 @@ import type { Project } from './project'
 import type { ScenePlanner } from './planner-provider'
 
 export const configSchema = z.strictObject({
-  kind: z.enum(['local', 'browser', 'ollama', 'llama', 'cloud']),
+  kind: z.enum(['local', 'browser', 'ollama', 'llama', 'cloud', 'wasm']),
   focused: z.boolean().optional(),
   address: z.string().max(512),
   model: z.string().max(150),
@@ -68,7 +68,7 @@ async function request(config: Config, path: string, signal: AbortSignal, body?:
       (response.ok && !response.headers.get('content-type')?.includes('application/json'))
     )
       throw Error(
-        'This address is serving the app without the Cloud AI launcher. Open the private Cloud preview.',
+        'This deployment has no Cloud AI server. Choose On-device AI · Qwen3 to run a model in your browser.',
       )
   }
   if (!response.ok || !response.body)
@@ -440,12 +440,15 @@ export function groundedInputs(model: string, params: Record<string, number>, te
   if (numbers.length) throw Error('Some inputs were unmatched. Check units or use full planning.')
   return result
 }
-export function serverPlanner(config: Config): ScenePlanner {
-  if (!config.model.trim()) throw Error('Choose an installed model first.')
-  const ollama = config.kind === 'ollama'
+type Completion = (
+  messages: { role: string; content: string }[],
+  schema: object,
+  signal: AbortSignal,
+) => Promise<string>
+
+export function structuredPlanner(focus: boolean, complete: Completion): ScenePlanner {
   return {
     async plan(text, context, signal, feedback) {
-      const focus = config.focused
       const primary = context.primary
       const current =
         context.experiments?.find(
@@ -478,49 +481,26 @@ export function serverPlanner(config: Config): ScenePlanner {
           .map((m) => m.id + '(' + m.parameters.map((p) => p.key + ' ' + p.unit).join(',') + ')')
           .join(' ') +
         '. Output JSON with model and parameters only. Never invent values. Include ONLY the requested numbers. Leave all other keys out.'
-      const common = {
-        model: config.model,
-        stream: false,
-        messages: focus
-          ? [
-              { role: 'system', content: guide },
-              {
-                role: 'user',
-                content:
-                  (current
-                    ? 'Change only requested values of ' +
-                      current.model +
-                      ' ' +
-                      JSON.stringify(current.parameters) +
-                      '. '
-                    : '') +
-                  text +
-                  (feedback ? ' Correct error: ' + feedback : '') +
-                  ' /no_think',
-              },
-            ]
-          : full.messages,
-      }
-      const response = await request(
-        config,
-        ollama ? '/api/chat' : '/v1/chat/completions',
-        signal,
-        ollama
-          ? { ...common, format: shape, options: { temperature: 0, num_predict: 3072, num_ctx: 8192 } }
-          : {
-              ...common,
-              response_format: { type: 'json_schema', json_schema: { name: 'scene', schema: shape } },
-              temperature: 0,
-              max_tokens: 3072,
+      const turns = focus
+        ? [
+            { role: 'system', content: guide },
+            {
+              role: 'user',
+              content:
+                (current
+                  ? 'Change only requested values of ' +
+                    current.model +
+                    ' ' +
+                    JSON.stringify(current.parameters) +
+                    '. '
+                  : '') +
+                text +
+                (feedback ? ' Correct error: ' + feedback : '') +
+                ' /no_think',
             },
-      )
-      const message = z.object({ content: z.string() })
-      const reply = decodeReply(
-        ollama
-          ? z.object({ message }).parse(response).message.content
-          : z.object({ choices: z.array(z.object({ message })).min(1) }).parse(response).choices[0].message
-              .content,
-      )
+          ]
+        : full.messages
+      const reply = decodeReply(await complete(turns, shape, signal))
       if (focus) {
         const result = runs.pick({ model: true, parameters: true }).parse(reply)
         if (!current || /\d/.test(text))
@@ -538,4 +518,30 @@ export function serverPlanner(config: Config): ScenePlanner {
       return full.resolve(reply)
     },
   }
+}
+
+export function serverPlanner(config: Config): ScenePlanner {
+  if (!config.model.trim()) throw Error('Choose an installed model first.')
+  const ollama = config.kind === 'ollama'
+  return structuredPlanner(!!config.focused, async (messages, shape, signal) => {
+    const common = { model: config.model, stream: false, messages }
+    const response = await request(
+      config,
+      ollama ? '/api/chat' : '/v1/chat/completions',
+      signal,
+      ollama
+        ? { ...common, format: shape, options: { temperature: 0, num_predict: 3072, num_ctx: 8192 } }
+        : {
+            ...common,
+            response_format: { type: 'json_schema', json_schema: { name: 'scene', schema: shape } },
+            temperature: 0,
+            max_tokens: 3072,
+          },
+    )
+    const message = z.object({ content: z.string() })
+    return ollama
+      ? z.object({ message }).parse(response).message.content
+      : z.object({ choices: z.array(z.object({ message })).min(1) }).parse(response).choices[0].message
+          .content
+  })
 }

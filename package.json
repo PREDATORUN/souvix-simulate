@@ -21,6 +21,7 @@
     "@fontsource/stix-two-math": "5.3.1",
     "@react-three/drei": "^10.7.7",
     "@react-three/fiber": "^9.4.0",
+    "@wllama/wllama": "4.1.0",
     "lucide-react": "^0.554.0",
     "mediabunny": "1.66.8",
     "react": "^19.2.0",

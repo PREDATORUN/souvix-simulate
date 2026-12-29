@@ -43,15 +43,24 @@ export default function Composer({
       ? 'Local compiler'
       : config.kind === 'browser'
         ? 'Browser AI'
-        : config.kind === 'llama'
-          ? 'llama.cpp'
-          : config.kind === 'cloud'
-            ? 'Cloud AI'
-            : 'Ollama'
+        : config.kind === 'wasm'
+          ? 'On-device AI'
+          : config.kind === 'llama'
+            ? 'llama.cpp'
+            : config.kind === 'cloud'
+              ? 'Cloud AI'
+              : 'Ollama'
   useEffect(() => {
     const controller = new AbortController()
     if (config.kind === 'local') report('')
-    else {
+    else if (config.kind === 'wasm') {
+      report('Loads on request')
+      void import('./on-device-model')
+        .then(({ onDeviceModelReady }) => {
+          if (!controller.signal.aborted && onDeviceModelReady()) report('Model ready')
+        })
+        .catch(() => {})
+    } else {
       report('Checking…')
       const test = remote
         ? listModels(config, controller.signal).then((names) => names.includes(config.model))
@@ -91,7 +100,9 @@ export default function Composer({
         ? serverPlanner(config)
         : config.kind === 'browser'
           ? await browserPlanner()
-          : undefined
+          : config.kind === 'wasm'
+            ? (await import('./on-device-model')).onDevicePlanner(config.focused ?? true, report)
+            : undefined
       const result = await interpret(value, {
         project,
         selected,
