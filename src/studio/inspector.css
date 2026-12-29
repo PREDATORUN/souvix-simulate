@@ -1,0 +1,360 @@
+.sim-inspector {
+  min-width: 0;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+  --si-height: 34px;
+  --si-tint: color-mix(in srgb, var(--purple) 9%, var(--paper));
+}
+.sim-inspector :is(button, input, select, textarea) {
+  font: inherit;
+  min-width: 0;
+  max-width: 100%;
+  color: inherit;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  background: none;
+  border-radius: 9px;
+  accent-color: var(--purple);
+}
+.sim-inspector :is(input, select, textarea):focus-visible,
+.sim-inspector :is(button, summary):focus-visible {
+  outline: 2px solid var(--purple);
+  outline-offset: 2px;
+}
+.sim-inspector
+  :is(button, select, summary, input[type='color'], input[type='checkbox'], input[type='range']) {
+  cursor: pointer;
+}
+.sim-inspector :is(fieldset, figure, p, ol) {
+  margin: 0;
+  padding: 0;
+  border: none;
+  min-width: 0;
+}
+.sim-inspector p {
+  font-weight: 500;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.sim-inspector p.si-note {
+  background: var(--si-tint);
+  color: var(--ink);
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin: 10px 14px;
+}
+.sim-inspector .si-tabs {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  padding: 4px;
+  margin: 10px 12px 0;
+  gap: 2px;
+  border-radius: 13px;
+  background: var(--canvas);
+  box-shadow: 0 -8px 0 4px var(--paper);
+}
+.sim-inspector .si-tabs button {
+  flex: 1;
+  font-weight: 700;
+  min-height: var(--si-height);
+  color: var(--muted);
+  transition:
+    background 0.16s ease-out,
+    color 0.16s ease-out;
+}
+.sim-inspector .si-tabs button[aria-pressed='true'] {
+  background: var(--paper);
+  box-shadow: 0 1px 4px #11152218;
+  color: var(--ink);
+}
+.sim-inspector .si-tabs button:hover,
+.sim-inspector summary:hover {
+  color: var(--purple);
+}
+.sim-inspector .si-section {
+  padding: 0 16px;
+}
+.sim-inspector .si-section + .si-section {
+  border-top: 1px solid var(--line);
+}
+.sim-inspector summary {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  min-height: 46px;
+  padding-block: 8px;
+  list-style: none;
+  font-size: 15px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+}
+.sim-inspector summary::-webkit-details-marker {
+  display: none;
+}
+.sim-inspector summary svg {
+  flex-shrink: 0;
+}
+.sim-inspector summary svg:last-child {
+  margin-left: auto;
+  color: var(--muted);
+  transition: transform 0.15s ease-out;
+}
+.sim-inspector .si-section:not([open]) summary svg:last-child {
+  transform: rotate(-90deg);
+}
+.sim-inspector .si-content {
+  display: grid;
+  grid-template-columns: 100%;
+  gap: 9px;
+  padding-bottom: 16px;
+}
+.sim-inspector .si-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(96px, 48%);
+  align-items: center;
+  gap: 8px;
+}
+.sim-inspector .si-stack {
+  display: grid;
+  gap: 5px;
+}
+.sim-inspector .si-number,
+.sim-inspector .si-swatch,
+.sim-inspector :is(select, textarea),
+.sim-inspector .si-stack input {
+  padding: 0 9px;
+  min-height: var(--si-height);
+  width: 100%;
+  background: var(--canvas);
+  font-weight: 650;
+  border-radius: 9px;
+}
+.sim-inspector .si-number,
+.sim-inspector .si-swatch {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.sim-inspector .si-number:focus-within {
+  outline: 2px solid var(--purple);
+  outline-offset: 1px;
+}
+.sim-inspector .si-number input {
+  flex: 1;
+  width: 0;
+  min-height: var(--si-height);
+  border-radius: 0;
+  appearance: textfield;
+  outline: 0;
+}
+.sim-inspector .si-number input::-webkit-inner-spin-button,
+.sim-inspector .si-number input::-webkit-outer-spin-button {
+  appearance: none;
+}
+.sim-inspector .si-number small {
+  font-size: 12px;
+  color: var(--muted);
+  max-width: 44%;
+}
+.sim-inspector .si-swatch {
+  gap: 7px;
+  cursor: pointer;
+  font-size: 12px;
+}
+.sim-inspector input[type='color'] {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+.sim-inspector input[type='color']::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+.sim-inspector input[type='color']::-webkit-color-swatch {
+  border-radius: 50%;
+  border: 1px solid var(--line);
+}
+.sim-inspector textarea {
+  resize: vertical;
+  padding-block: 8px;
+}
+.sim-inspector .si-triple {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.sim-inspector legend {
+  padding: 0;
+  margin-bottom: 5px;
+}
+.sim-inspector .si-axis {
+  position: relative;
+}
+.sim-inspector .si-axis > span:first-child {
+  position: absolute;
+  left: 7px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-weight: 750;
+  font-size: 11px;
+  color: var(--muted);
+}
+.sim-inspector .si-axis .si-number {
+  padding: 0 4px 0 20px;
+}
+.sim-inspector .si-layers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 6px;
+}
+.sim-inspector .si-toggle {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  cursor: pointer;
+  min-height: var(--si-height);
+}
+.sim-inspector input[type='checkbox'] {
+  width: 17px;
+  height: 17px;
+}
+.sim-inspector .si-action {
+  min-height: var(--si-height);
+  padding: 6px 9px;
+  color: var(--purple);
+  background: var(--si-tint);
+  font-weight: 700;
+}
+.sim-inspector .si-action:hover {
+  background: color-mix(in srgb, var(--purple) 17%, var(--paper));
+}
+.sim-inspector .si-metrics {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 13px;
+  text-align: left;
+}
+.sim-inspector .si-metrics :is(th, td) {
+  padding: 6px 0;
+  vertical-align: baseline;
+}
+.sim-inspector .si-metrics tr + tr {
+  border-top: 1px solid var(--line);
+}
+.sim-inspector .si-metrics th {
+  font-weight: 600;
+}
+.sim-inspector .si-metrics :is(thead, small) {
+  color: var(--muted);
+  font-size: 12px;
+}
+.sim-inspector .si-metrics :is(td, thead th:not(:first-child)) {
+  text-align: right;
+  font-weight: 740;
+  padding-left: 5px;
+}
+.sim-inspector .si-metrics td:last-child {
+  color: var(--purple);
+}
+.sim-inspector .si-guide {
+  list-style: none;
+  counter-reset: step;
+}
+.sim-inspector .si-guide li {
+  display: grid;
+  gap: 6px;
+  counter-increment: step;
+}
+.sim-inspector .si-guide li + li {
+  margin-top: 12px;
+}
+.sim-inspector .si-guide strong {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.sim-inspector .si-guide strong::before {
+  content: counter(step);
+  display: grid;
+  place-items: center;
+  width: 21px;
+  height: 21px;
+  font-weight: 750;
+  color: #111522;
+  background: #b9aeff;
+  border-radius: 50%;
+}
+.sim-inspector .si-guide li:nth-child(2) strong::before {
+  background: #a8e8db;
+}
+.sim-inspector .si-guide li:nth-child(3) strong::before {
+  background: #ffd18a;
+}
+.sim-inspector .si-equation {
+  background: var(--canvas);
+  border-radius: 10px;
+  padding: 9px 11px;
+  font:
+    16px/1.5 'STIX Two Math',
+    serif;
+}
+.sim-inspector .si-graph {
+  display: grid;
+  gap: 5px;
+  grid-template-columns: 100%;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+}
+.sim-inspector .si-graph figcaption {
+  font-size: 12px;
+  color: var(--muted);
+}
+.sim-inspector .si-graph svg {
+  width: 100%;
+  height: 106px;
+  cursor: crosshair;
+}
+.sim-inspector .si-bounds {
+  display: flex;
+  justify-content: space-between;
+  gap: 5px;
+  font-size: 12px;
+}
+.sim-inspector .si-graph input {
+  width: 100%;
+  min-height: var(--si-height);
+}
+.sim-inspector .si-graph output {
+  font-weight: 700;
+}
+.sim-inspector .si-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.sim-inspector .si-actions button {
+  flex-grow: 1;
+  font-size: 12px;
+}
+@media (pointer: coarse), (max-width: 768px) {
+  .sim-inspector {
+    --si-height: 44px;
+    font-size: 14px;
+  }
+  .sim-inspector :is(input, textarea, select) {
+    font-size: 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sim-inspector .si-tabs button,
+  .sim-inspector summary svg:last-child {
+    transition: none;
+  }
+}

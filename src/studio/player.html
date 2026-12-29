@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>SOUVIX SIMULATE · Interactive presentation</title>
+<style>
+  * {box-sizing:border-box}
+  body {background:#f5f6fa;color:#111522;font:16px/1.4 system-ui,sans-serif;margin:0 auto;max-width:980px;padding:clamp(10px,3vw,36px)}
+  header,nav,section {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  header {justify-content:space-between;font-size:.8em;letter-spacing:.06em}
+  h1 {font-size:clamp(1.3em,4vw,2em);overflow-wrap:anywhere}
+  main {background:white;border-radius:22px;padding:12px}
+  img {display:block;width:100%;aspect-ratio:16/9;border-radius:14px}
+  nav {padding-top:12px}
+  input {flex:1;min-width:80px;accent-color:#4734a5}
+  button,select {background:#b9aeff;color:inherit;border:0;border-radius:28px;min-height:44px;font:inherit;font-weight:600;padding:8px 16px;cursor:pointer}
+  select,header button {background:white;font-size:.93em}
+  output {font-variant-numeric:tabular-nums}
+  section {margin-top:18px}
+  span {background:#a8e8db;padding:8px 12px;border-radius:8px;font-weight:600}
+  small {display:block;margin-top:20px}
+</style>
+<header><b>SOUVIX SIMULATE</b><button id="save">Download project JSON</button></header>
+<h1></h1>
+<main>
+  <img alt="Simulation snapshot">
+  <nav aria-label="Playback">
+    <button id="play">Play</button>
+    <input type="range" aria-label="Snapshot" min="0" value="0" step="1">
+    <output></output>
+    <select aria-label="Playback speed">
+      <option value=".25">¼×</option><option value=".5">½×</option>
+      <option value="1" selected>1×</option><option value="2">2×</option>
+    </select>
+  </nav>
+</main>
+<section aria-label="Measurements"></section>
+<ul></ul>
+<small>Sampled presentation · Scrub to inspect individual snapshots. Import the JSON in Studio to edit the original scene. Reference images are excluded.</small>
+<script type="application/json" id="data">__PRESENTATION__</script>
+<script>
+  "use strict";
+  const el = selector => document.querySelector(selector);
+  const {copy, frames, assumptions} = JSON.parse(el("#data").textContent);
+  el("h1").textContent = copy.title;
+  for (const text of assumptions) {
+    const li = document.createElement("li");
+    li.textContent = text;
+    el("ul").append(li);
+  }
+  const slider = el("input"), button = el("#play"), last = frames.length - 1;
+  slider.max = last;
+  let position = 0, previous, handle, displayed = -1;
+  function draw() {
+    const index = Math.round(position * last / copy.duration);
+    if (displayed === index) return;
+    displayed = index;
+    slider.value = index;
+    el("img").src = frames[index].image;
+    el("output").textContent = (index * copy.duration / last).toFixed(2) + " s";
+    el("section").replaceChildren(...frames[index].metrics.map(text => {
+      const span = document.createElement("span");
+      span.textContent = text;
+      return span;
+    }));
+  }
+  function pause() {
+    cancelAnimationFrame(handle);
+    handle = undefined;
+    button.textContent = "Play";
+  }
+  function tick(now) {
+    position = Math.min(copy.duration, position + (now - previous) * Number(el("select").value) / 1000);
+    previous = now;
+    draw();
+    if (position >= copy.duration) pause();
+    else handle = requestAnimationFrame(tick);
+  }
+  button.onclick = () => {
+    if (handle !== undefined) return pause();
+    if (position >= copy.duration) position = 0;
+    button.textContent = "Pause";
+    previous = performance.now();
+    handle = requestAnimationFrame(tick);
+  };
+  slider.oninput = () => {
+    pause();
+    position = Number(slider.value) * copy.duration / last;
+    draw();
+  };
+  el("#save").onclick = () => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(copy)], {type:"application/json"}));
+    a.download = "simulation.json";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+  draw();
+</script>
+</html>

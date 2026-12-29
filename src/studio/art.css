@@ -1,0 +1,116 @@
+svg.sim-art {
+  display: block;
+  pointer-events: none;
+  width: 100%;
+  height: 100%;
+}
+
+.sim-bob {
+  transform: rotate(-42deg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sim-float {
+    animation: sim-float 4.8s ease-in-out infinite alternate;
+  }
+  .sim-paper {
+    animation: sim-float 2.5s ease-in-out infinite alternate;
+  }
+  .sim-glint {
+    animation: sim-glint 2.7s ease-in-out infinite alternate;
+  }
+  .sim-bob {
+    animation: sim-bob 1.65s cubic-bezier(0.37, 0, 0.63, 1) infinite alternate;
+  }
+  .sim-throw {
+    animation: sim-throw 3s linear -1.5s infinite;
+  }
+  .sim-coil {
+    animation: sim-coil 1s ease-in-out infinite alternate;
+  }
+  .sim-mass {
+    animation: sim-mass 1s ease-in-out infinite alternate;
+  }
+  .sim-wave {
+    animation: sim-wave 4s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+  }
+}
+
+@keyframes sim-float {
+  to {
+    transform: translateY(-5px);
+  }
+}
+@keyframes sim-glint {
+  to {
+    transform: scale(0.67);
+    opacity: 0.66;
+  }
+}
+@keyframes sim-bob {
+  from {
+    transform: rotate(-52deg);
+  }
+  to {
+    transform: rotate(52deg);
+  }
+}
+@keyframes sim-throw {
+  0% {
+    transform: translate(-104px, 110px);
+    opacity: 0;
+    animation-timing-function: linear;
+  }
+  10% {
+    transform: translate(-83px, 71px);
+    opacity: 1;
+  }
+  20% {
+    transform: translate(-62px, 39px);
+  }
+  30% {
+    transform: translate(-42px, 18px);
+  }
+  40% {
+    transform: translate(-21px, 4.5px);
+  }
+  50% {
+    transform: translate(0, 0);
+  }
+  60% {
+    transform: translate(21px, 4.5px);
+  }
+  70% {
+    transform: translate(42px, 18px);
+  }
+  80% {
+    transform: translate(62px, 39px);
+  }
+  90% {
+    transform: translate(83px, 71px);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(104px, 110px);
+    opacity: 0;
+  }
+}
+@keyframes sim-coil {
+  to {
+    transform: scaleY(0.78);
+  }
+}
+@keyframes sim-mass {
+  to {
+    transform: translateY(-29px);
+  }
+}
+@keyframes sim-wave {
+  0%,
+  100% {
+    transform: translateY(65px);
+  }
+  50% {
+    transform: translateY(-65px);
+  }
+}

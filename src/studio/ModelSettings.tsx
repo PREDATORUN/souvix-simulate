@@ -1,0 +1,184 @@
+import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { X, Cpu } from 'lucide-react'
+import { defaultConfig, listModels, saveConfig, type Config } from './inference'
+import { modelAvailability, prepareBrowserModel } from './planner-provider'
+
+export default function ModelSettings({ config, close }: { config: Config; close: (next?: Config) => void }) {
+  const [draft, set] = useState(config),
+    [models, list] = useState<string[]>([]),
+    [status, report] = useState('')
+  const [busy, wait] = useState(false),
+    [ready, verified] = useState(false)
+  const task = useRef<AbortController | null>(null)
+  const panel = useRef<HTMLDialogElement>(null)
+  const network = draft.kind === 'ollama' || draft.kind === 'llama'
+  function change(next: Config) {
+    set(next)
+    report('')
+    verified(false)
+    list([])
+  }
+  useEffect(() => {
+    const dialog = panel.current!
+    dialog.showModal()
+    return () => {
+      dialog.close()
+      task.current?.abort()
+    }
+  }, [])
+  async function test() {
+    const controller = new AbortController()
+    task.current = controller
+    wait(true)
+    report('Checking connection…')
+    verified(false)
+    const timer = network ? setTimeout(() => controller.abort(), 8000) : undefined
+    try {
+      if (network) {
+        const names = await listModels(draft, controller.signal)
+        list(names)
+        set({ ...draft, model: names.includes(draft.model) ? draft.model : names[0] })
+        report(
+          'Connected · ' +
+            names.length +
+            (names.length === 1 ? ' model' : ' models') +
+            ' detected. The first request loads the selected weights.',
+        )
+      } else {
+        const available = await modelAvailability()
+        if (available === 'unavailable')
+          throw Error('This browser has no compatible on-device model. Try a local server.')
+        if (available !== 'available')
+          await prepareBrowserModel(
+            (n) => report('Downloading model · ' + Math.round(n * 100) + '%'),
+            controller.signal,
+          )
+        if ((await modelAvailability()) !== 'available') throw Error('Browser model is still unavailable.')
+        report('On-device model ready.')
+      }
+      verified(true)
+    } catch (e) {
+      report(
+        controller.signal.aborted
+          ? 'Check cancelled or timed out.'
+          : e instanceof TypeError
+            ? 'Server unreachable. Check its URL and allowed browser origins.'
+            : (e as Error).message.slice(0, 220),
+      )
+    } finally {
+      clearTimeout(timer)
+      wait(false)
+    }
+  }
+  return createPortal(
+    <dialog className="model-dialog" ref={panel} onCancel={() => close()} aria-label="AI settings">
+      <header>
+        <Cpu />
+        <h2>Reality Compiler</h2>
+        <button className="circle" onClick={() => close()} aria-label="Close AI settings">
+          <X />
+        </button>
+      </header>
+      <label>
+        Planning provider
+        <select
+          disabled={busy}
+          value={draft.kind}
+          onChange={(e) =>
+            change({
+              kind: e.target.value as Config['kind'],
+              model: '',
+              address: e.target.value === 'llama' ? 'http://127.0.0.1:11435' : defaultConfig.address,
+            })
+          }
+        >
+          <option value="local">Local compiler · deterministic</option>
+          <option value="browser">Browser AI · on device</option>
+          <option value="ollama">Ollama</option>
+          <option value="llama">llama.cpp</option>
+        </select>
+      </label>
+      {network ? (
+        <>
+          <label>
+            Server address
+            <input
+              type="url"
+              disabled={busy}
+              value={draft.address}
+              onChange={(e) => change({ ...draft, address: e.target.value })}
+            />
+          </label>
+          <p>
+            Only use a trusted server. Testing requests its model list. Once enabled, prompts, object names,
+            scene settings and measurements go to this server. Reference images and project files stay here.
+          </p>
+          <label className="focused">
+            <input
+              type="checkbox"
+              checked={!!draft.focused}
+              onChange={(e) => set({ ...draft, focused: e.target.checked })}
+            />
+            Simulation inputs only · small models
+          </label>
+          {draft.focused && (
+            <p>
+              Creates one experiment or edits its parameters. Use full planning for objects, comparisons and
+              explanations.
+            </p>
+          )}
+          {models.length > 0 && (
+            <label>
+              Model
+              <select
+                value={draft.model}
+                disabled={busy}
+                onChange={(e) => set({ ...draft, model: e.target.value })}
+              >
+                {models.map((m) => (
+                  <option key={m}>{m}</option>
+                ))}
+              </select>
+            </label>
+          )}
+        </>
+      ) : (
+        <p>
+          {draft.kind === 'local'
+            ? 'Use supported English commands, templates and equations offline. No AI is active.'
+            : 'Compatible browsers may download several GB. Prompts and scene data stay on this device.'}
+        </p>
+      )}
+      {draft.kind !== 'local' && (
+        <>
+          <p>
+            Check AI suggestions before applying them. If inference fails, Studio tries the local compiler and
+            identifies the fallback.
+          </p>
+          <button className="pill" onClick={() => (busy ? task.current?.abort() : void test())}>
+            {busy ? 'Cancel' : network ? 'Test connection' : 'Check and prepare model'}
+          </button>
+        </>
+      )}
+      {status && <p role="status">{status}</p>}
+      <footer>
+        <button
+          className="pill primary"
+          disabled={busy || (!ready && draft.kind !== 'local')}
+          onClick={() => {
+            try {
+              saveConfig(draft)
+              close(draft)
+            } catch {
+              report('Could not save preferences. Allow storage in this browser.')
+            }
+          }}
+        >
+          Use provider
+        </button>
+      </footer>
+    </dialog>,
+    document.body,
+  )
+}
