@@ -1,7 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { X, Cpu } from 'lucide-react'
-import { cloudConfig, defaultConfig, listModels, saveConfig, usesServer, type Config } from './inference'
+import {
+  cloudPath,
+  cloudConfig,
+  defaultConfig,
+  listModels,
+  saveConfig,
+  usesServer,
+  type Config,
+} from './inference'
 import { modelAvailability, prepareBrowserModel } from './planner-provider'
 
 export default function ModelSettings({ config, close }: { config: Config; close: (next?: Config) => void }) {
@@ -14,17 +22,7 @@ export default function ModelSettings({ config, close }: { config: Config; close
   const panel = useRef<HTMLDialogElement>(null)
   const network = usesServer(draft)
   const cloud = draft.kind === 'cloud'
-  const [cloudAvailable, setCloudAvailable] = useState(false)
-  useEffect(() => {
-    if (location.protocol === 'file:') return
-    const control = new AbortController()
-    void listModels(cloudConfig, AbortSignal.any([control.signal, AbortSignal.timeout(6000)]))
-      .then(() => {
-        if (!control.signal.aborted) setCloudAvailable(true)
-      })
-      .catch(() => {})
-    return () => control.abort()
-  }, [])
+  const hosted = location.protocol === 'https:' || location.protocol === 'http:'
   function change(next: Config) {
     set(next)
     report('')
@@ -112,7 +110,7 @@ export default function ModelSettings({ config, close }: { config: Config; close
           }
         >
           <option value="local">Local compiler · deterministic</option>
-          {(cloudAvailable || cloud) && <option value="cloud">Cloud AI · llama.cpp</option>}
+          {(hosted || cloud) && <option value="cloud">Cloud AI · llama.cpp</option>}
           <option value="browser">Browser AI · on device</option>
           <option value="ollama">Ollama</option>
           <option value="llama">llama.cpp</option>
@@ -120,7 +118,12 @@ export default function ModelSettings({ config, close }: { config: Config; close
       </label>
       {network ? (
         <>
-          {!cloud && (
+          {cloud ? (
+            <label>
+              Server address
+              <input type="url" readOnly value={location.origin + cloudPath} />
+            </label>
+          ) : (
             <label>
               Server address
               <input
@@ -134,7 +137,7 @@ export default function ModelSettings({ config, close }: { config: Config; close
           {cloud ? (
             <p>
               Prompts and relevant scene data go to the model running in this Cloud workspace. Your device
-              needs no model installation.
+              needs no model installation. Choose Test connection to check this preview.
             </p>
           ) : (
             <p>

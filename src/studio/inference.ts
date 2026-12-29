@@ -16,6 +16,7 @@ export const configSchema = z.strictObject({
 })
 export type Config = z.infer<typeof configSchema>
 export const defaultConfig: Config = { kind: 'local', address: 'http://127.0.0.1:11434', model: '' }
+export const cloudPath = '/_souvix-ai'
 export const cloudConfig: Config = { kind: 'cloud', address: '', model: '', focused: true }
 export function usesServer(config: Config) {
   return config.kind === 'ollama' || config.kind === 'llama' || config.kind === 'cloud'
@@ -32,7 +33,7 @@ export function saveConfig(config: Config) {
   localStorage.setItem(key, JSON.stringify(configSchema.parse(config)))
 }
 function endpoint(config: Config, path: string) {
-  if (config.kind === 'cloud') return '/_souvix-ai' + path
+  if (config.kind === 'cloud') return cloudPath + path
   const u = new URL(config.address)
   const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname)
   if (
@@ -57,10 +58,21 @@ async function request(config: Config, path: string, signal: AbortSignal, body?:
       ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
       : {}),
   })
+  if (config.kind === 'cloud') {
+    if (response.status === 401 || response.status === 403)
+      throw Error('The preview denied model access. Reopen the private preview from your Codex workspace.')
+    if (response.status === 503)
+      throw Error('Cloud AI is starting or unavailable. Try Test connection again.')
+    if (
+      response.status === 404 ||
+      (response.ok && !response.headers.get('content-type')?.includes('application/json'))
+    )
+      throw Error(
+        'This address is serving the app without the Cloud AI launcher. Open the private Cloud preview.',
+      )
+  }
   if (!response.ok || !response.body)
     throw Error('Model server returned HTTP ' + response.status + '. Check the model and endpoint.')
-  if (config.kind === 'cloud' && response.headers.get('x-souvix-inference') !== 'llama.cpp')
-    throw Error('Cloud AI is available only on a preview with a model server.')
   const reader = response.body.getReader(),
     decoder = new TextDecoder()
   let size = 0,

@@ -129,6 +129,17 @@ try {
     if (cloud) await providerChoice.locator('option[value="cloud"]').waitFor({ state: 'attached' })
     await providerChoice.selectOption(cloud ? 'cloud' : 'llama')
     if (!cloud && process.env.AI_URL) await label('Server address').fill(process.env.AI_URL)
+    if (cloud) {
+      assert.equal(await label('Server address').inputValue(), new URL('/_souvix-ai', root).href)
+      const modelsPath = '**/_souvix-ai/v1/models'
+      await page.route(modelsPath, (route) => route.fulfill({ status: 503 }))
+      await button('Test connection').tap()
+      await page
+        .getByRole('status')
+        .getByText(/Cloud AI is starting or unavailable/)
+        .waitFor()
+      await page.unroute(modelsPath)
+    }
     await page.getByRole('checkbox').check()
     await button('Test connection').tap()
     await page.getByText(/models? detected/).waitFor({ timeout: 10000 })
@@ -154,7 +165,10 @@ try {
     await button('Undo').tap()
     await button('Inspector').tap()
     assert.equal(await label('Length').inputValue(), '3')
-    console.log('Real llama.cpp browser connection, inference, follow-up and undo passed via', cloud ? 'Cloud AI' : 'the direct adapter')
+    console.log(
+      'Real llama.cpp browser connection, inference, follow-up and undo passed via',
+      cloud ? 'Cloud AI' : 'the direct adapter',
+    )
   }
   assert.deepEqual(errors, [])
 } finally {

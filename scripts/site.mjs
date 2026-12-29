@@ -109,7 +109,15 @@ self.addEventListener('fetch',e=>{
   const u=new URL(e.request.url)
   if(e.request.method!=='GET'||u.origin!==location.origin||!files.includes(u.pathname))return
   if(u.search && !(e.request.mode==='navigate' && u.pathname==='/' && ['?viewer','?classic'].includes(u.search)))return
-  e.respondWith(caches.open(name).then(async c=>(await c.match(u.pathname))||fetch(e.request)))
+  e.respondWith(caches.open(name).then(async c=>{
+    const cached=await c.match(u.pathname)
+    // Prefer the current build on navigation. Keep the installed release usable offline.
+    if(e.request.mode==='navigate'){
+      try{return await fetch(e.request,{cache:'no-cache'})}
+      catch(error){if(cached)return cached;throw error}
+    }
+    return cached||fetch(e.request)
+  }))
 })`
 await writeFile('dist/sw.js', worker)
 console.log(
