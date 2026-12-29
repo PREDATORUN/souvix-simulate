@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ArrowUp, Shuffle, Sparkles, Cpu, ChevronDown } from 'lucide-react'
 import { Clarify } from './compiler'
 import { modelAvailability, browserPlanner, interpret, type Result } from './planner-provider'
-import { readConfig, listModels, serverPlanner } from './inference'
+import { readConfig, listModels, serverPlanner, usesServer } from './inference'
 import ModelSettings from './ModelSettings'
 import type { Project } from './project'
 
@@ -37,7 +37,7 @@ export default function Composer({
   const [status, report] = useState('')
   const [review, propose] = useState<Result>()
   const task = useRef<AbortController | null>(null)
-  const remote = config.kind === 'llama' || config.kind === 'ollama'
+  const remote = usesServer(config)
   const providerName =
     config.kind === 'local'
       ? 'Local compiler'
@@ -45,7 +45,9 @@ export default function Composer({
         ? 'Browser AI'
         : config.kind === 'llama'
           ? 'llama.cpp'
-          : 'Ollama'
+          : config.kind === 'cloud'
+            ? 'Cloud AI'
+            : 'Ollama'
   useEffect(() => {
     const controller = new AbortController()
     if (config.kind === 'local') report('')

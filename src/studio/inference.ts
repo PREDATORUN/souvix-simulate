@@ -9,13 +9,17 @@ import type { Project } from './project'
 import type { ScenePlanner } from './planner-provider'
 
 export const configSchema = z.strictObject({
-  kind: z.enum(['local', 'browser', 'ollama', 'llama']),
+  kind: z.enum(['local', 'browser', 'ollama', 'llama', 'cloud']),
   focused: z.boolean().optional(),
   address: z.string().max(512),
   model: z.string().max(150),
 })
 export type Config = z.infer<typeof configSchema>
 export const defaultConfig: Config = { kind: 'local', address: 'http://127.0.0.1:11434', model: '' }
+export const cloudConfig: Config = { kind: 'cloud', address: '', model: '', focused: true }
+export function usesServer(config: Config) {
+  return config.kind === 'ollama' || config.kind === 'llama' || config.kind === 'cloud'
+}
 const key = 'souvix.inference.v1'
 export function readConfig(): Config {
   try {
@@ -28,6 +32,7 @@ export function saveConfig(config: Config) {
   localStorage.setItem(key, JSON.stringify(configSchema.parse(config)))
 }
 function endpoint(config: Config, path: string) {
+  if (config.kind === 'cloud') return '/_souvix-ai' + path
   const u = new URL(config.address)
   const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname)
   if (
@@ -45,14 +50,17 @@ async function request(config: Config, path: string, signal: AbortSignal, body?:
     signal,
     cache: 'no-store',
     redirect: 'error',
-    credentials: 'omit',
+    credentials: config.kind === 'cloud' ? 'same-origin' : 'omit',
     referrerPolicy: 'no-referrer',
+    mode: config.kind === 'cloud' ? 'same-origin' : 'cors',
     ...(body
       ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
       : {}),
   })
   if (!response.ok || !response.body)
     throw Error('Model server returned HTTP ' + response.status + '. Check the model and endpoint.')
+  if (config.kind === 'cloud' && response.headers.get('x-souvix-inference') !== 'llama.cpp')
+    throw Error('Cloud AI is available only on a preview with a model server.')
   const reader = response.body.getReader(),
     decoder = new TextDecoder()
   let size = 0,

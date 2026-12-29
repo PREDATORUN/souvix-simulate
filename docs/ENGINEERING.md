@@ -23,6 +23,18 @@ Visit [Studio](http://127.0.0.1:4173/). For fast changes to source files use `np
 
 The default compiler runs in the app. It needs no model or account. Choosing a provider is an explicit per-browser preference. The release contains no weights, API credential, hosted service or background scan of local ports. Free local inference still uses disk, RAM, CPU or GPU, and electricity.
 
+### Cloud preview with AI
+
+When a private Codex HTTP preview serves the app with a model, **AI settings** lists **Cloud AI · llama.cpp**. Select it, choose **Test connection**, then **Use provider**. Prompts and relevant scene context go to the same Cloud workspace through the preview origin. Standalone and standard static builds do not include an inference server. A loopback server address in the Ollama or llama.cpp option belongs to the device running your browser.
+
+Run the production build first. From the repository root, use the verified binary and weights described below.
+
+```sh
+node scripts/preview-ai.mjs /path/to/llama-server /path/to/Qwen3-0.6B-Q4_K_M.gguf
+```
+
+Use this launcher only on a private preview. It serves the production build on port 4173 and binds llama.cpp to loopback port 11435. The application accepts model discovery and a bounded structured planning call. The preview platform supplies access control. To check real inference through the UI, run `LIVE_AI=cloud npm run test:browser:release` while the launcher is running.
+
 ### llama.cpp on the same computer
 
 This is the path exercised with real weights. Use a current [llama.cpp release](https://github.com/ggml-org/llama.cpp/releases) for your OS, with `llama-server` on PATH. The test used build b12892 on Linux x64. Save the [Qwen3 0.6B Q4_K_M GGUF](https://huggingface.co/unsloth/Qwen3-0.6B-GGUF/resolve/50968a4468ef4233ed78cd7c3de230dd1d61a56b/Qwen3-0.6B-Q4_K_M.gguf) in your current directory, outside the Git checkout. The test file's SHA-256 was `ac2d97712095a558e31573f62f466a3f9d93990898b0ec79d7c974c1780d524a`. Run this command in a separate terminal.

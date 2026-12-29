@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { X, Cpu } from 'lucide-react'
-import { defaultConfig, listModels, saveConfig, type Config } from './inference'
+import { cloudConfig, defaultConfig, listModels, saveConfig, usesServer, type Config } from './inference'
 import { modelAvailability, prepareBrowserModel } from './planner-provider'
 
 export default function ModelSettings({ config, close }: { config: Config; close: (next?: Config) => void }) {
@@ -12,7 +12,19 @@ export default function ModelSettings({ config, close }: { config: Config; close
     [ready, verified] = useState(false)
   const task = useRef<AbortController | null>(null)
   const panel = useRef<HTMLDialogElement>(null)
-  const network = draft.kind === 'ollama' || draft.kind === 'llama'
+  const network = usesServer(draft)
+  const cloud = draft.kind === 'cloud'
+  const [cloudAvailable, setCloudAvailable] = useState(false)
+  useEffect(() => {
+    if (location.protocol === 'file:') return
+    const control = new AbortController()
+    void listModels(cloudConfig, AbortSignal.any([control.signal, AbortSignal.timeout(6000)]))
+      .then(() => {
+        if (!control.signal.aborted) setCloudAvailable(true)
+      })
+      .catch(() => {})
+    return () => control.abort()
+  }, [])
   function change(next: Config) {
     set(next)
     report('')
@@ -40,7 +52,7 @@ export default function ModelSettings({ config, close }: { config: Config; close
         list(names)
         set({ ...draft, model: names.includes(draft.model) ? draft.model : names[0] })
         report(
-          'Connected · ' +
+          (cloud ? 'Cloud AI ready · ' : 'Connected · ') +
             names.length +
             (names.length === 1 ? ' model' : ' models') +
             ' detected. The first request loads the selected weights.',
@@ -63,7 +75,9 @@ export default function ModelSettings({ config, close }: { config: Config; close
         controller.signal.aborted
           ? 'Check cancelled or timed out.'
           : e instanceof TypeError
-            ? 'Server unreachable. Check its URL and allowed browser origins.'
+            ? cloud
+              ? 'Cloud AI is unreachable. Check that the preview is running.'
+              : 'Server unreachable. Start it, then check its URL and allowed browser origins.'
             : (e as Error).message.slice(0, 220),
       )
     } finally {
@@ -86,14 +100,19 @@ export default function ModelSettings({ config, close }: { config: Config; close
           disabled={busy}
           value={draft.kind}
           onChange={(e) =>
-            change({
-              kind: e.target.value as Config['kind'],
-              model: '',
-              address: e.target.value === 'llama' ? 'http://127.0.0.1:11435' : defaultConfig.address,
-            })
+            change(
+              e.target.value === 'cloud'
+                ? cloudConfig
+                : {
+                    kind: e.target.value as Config['kind'],
+                    model: '',
+                    address: e.target.value === 'llama' ? 'http://127.0.0.1:11435' : defaultConfig.address,
+                  },
+            )
           }
         >
           <option value="local">Local compiler · deterministic</option>
+          {(cloudAvailable || cloud) && <option value="cloud">Cloud AI · llama.cpp</option>}
           <option value="browser">Browser AI · on device</option>
           <option value="ollama">Ollama</option>
           <option value="llama">llama.cpp</option>
@@ -101,19 +120,30 @@ export default function ModelSettings({ config, close }: { config: Config; close
       </label>
       {network ? (
         <>
-          <label>
-            Server address
-            <input
-              type="url"
-              disabled={busy}
-              value={draft.address}
-              onChange={(e) => change({ ...draft, address: e.target.value })}
-            />
-          </label>
-          <p>
-            Only use a trusted server. Testing requests its model list. Once enabled, prompts, object names,
-            scene settings and measurements go to this server. Reference images and project files stay here.
-          </p>
+          {!cloud && (
+            <label>
+              Server address
+              <input
+                type="url"
+                disabled={busy}
+                value={draft.address}
+                onChange={(e) => change({ ...draft, address: e.target.value })}
+              />
+            </label>
+          )}
+          {cloud ? (
+            <p>
+              Prompts and relevant scene data go to the model running in this Cloud workspace. Your device
+              needs no model installation.
+            </p>
+          ) : (
+            <p>
+              Start this model server before testing. A loopback address points to the device running your
+              browser. Only use a trusted server. Testing requests its model list. Once enabled, prompts,
+              object names, scene settings and measurements go to this server. Reference images and project
+              files stay here.
+            </p>
+          )}
           <label className="focused">
             <input
               type="checkbox"
