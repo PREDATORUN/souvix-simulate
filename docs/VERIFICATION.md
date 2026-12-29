@@ -1,5 +1,7 @@
 # Creator Studio implementation and verification
 
+> Historical milestone on `work/simulate-creator-studio`. See the [current architecture and model setup](ENGINEERING.md) and [release test report](RELEASE_VERIFICATION.md) for subsequent changes.
+
 The review branch `work/simulate-creator-studio` is based on `PREDATORUN/souvix-simulate` at `feat/day-01-foundation` commit `47de7ca`. That was the latest branch with the functional editor. The baseline passed its production build and all 75 existing tests. The original editor remains available at `?classic`. No merge is part of this change.
 
 ## Delivered

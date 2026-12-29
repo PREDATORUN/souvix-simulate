@@ -1,5 +1,7 @@
 # Reality Compiler 2.0
 
+> Historical milestone on `work/simulate-creator-studio`. See the [current architecture and model setup](ENGINEERING.md) and [release test report](RELEASE_VERIFICATION.md) for subsequent changes.
+
 Implemented in Creator Studio on `work/simulate-creator-studio`. The original Motion Bento interface, project library, playback controls, scientific model registry, timeline, reference images, presentation and export workflows remain in use.
 
 ## Architecture

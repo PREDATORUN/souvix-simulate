@@ -26,7 +26,7 @@ Vitest runs once under `npm test`. The production build is written to `dist/`. T
 
 ## Reality Compiler v0.1
 
-Type a description in the top-center bar on Home or in the editor and press Enter. The compiler runs locally. Photo and microphone controls are placeholders.
+Type a description in the top-center bar on Home or in the editor and press Enter. The compiler runs locally.
 
 Try these instructions in order.
 

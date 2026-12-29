@@ -1,5 +1,7 @@
 # Creator Studio architecture and capabilities
 
+> Historical milestone on `work/simulate-creator-studio`. See the [current architecture and model setup](ENGINEERING.md) and [release test report](RELEASE_VERIFICATION.md) for subsequent changes.
+
 ## A project from prompt to playback
 
 The application loads the default Studio shell or the original editor in `src/main.tsx`. Hash navigation selects Home, Studio, Explore, My Projects and Settings. Studio, Explore, project tools, the Day 1 world bridge and media encoder load on demand. The classic editor continues to use its own scene store, Three.js renderer and compiler. The new source is in [src/studio](../src/studio/).
