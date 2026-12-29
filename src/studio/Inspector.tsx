@@ -194,7 +194,7 @@ function ManualProperties({ item, project, change, notify }: Props & { item: Man
         {item.geometry && <p>{item.geometry.kind === 'primitive' ? item.geometry.shape : item.geometry.kind}{item.parentId ? ' · Local transform within parent' : ''}</p>}
         {project.version===2 && item.geometry?.kind!=='group' && <>
           <label className="si-field">Texture<select aria-label="Texture" value={item.texture??''} onChange={e=>update({texture:(e.target.value||undefined) as Manual['texture']})}>
-            <option value="">Solid</option><option value="checker">Checker</option><option value="stripes">Stripes</option>
+            <option value="">Solid</option><option value="checker">Checker</option><option value="stripes">Stripes</option><option value="marble">Marble</option>
           </select></label>
           <NumberField label="Opacity" value={item.opacity??1} min={.05} max={1} notify={notify} set={opacity=>update({opacity})}/>
           {item.geometry?.kind==='text' && <TextField label="Text content" max={160} value={item.geometry.text} set={text=>update({geometry:{kind:'text',text}})}/>}
@@ -235,7 +235,9 @@ function ManualProperties({ item, project, change, notify }: Props & { item: Man
 function Parameters({ scene, selected, change, notify }: Props & { scene: ScienceScene }) {
   const def = modelFor(scene.model)
   const entity = scene.entities.find((e) => e.id === selected)
-  const ordered = [...def.parameters].sort(
+  const ordered = def.parameters.filter(({ key }) =>
+    scene.model !== 'gears' || !key.startsWith('teeth') || Number(key.slice(5)) <= scene.parameters.count,
+  ).sort(
     (a, b) => Number(!!entity?.parameters.includes(b.key)) - Number(!!entity?.parameters.includes(a.key)),
   )
   const update = (patch: Partial<ScienceScene>) => change({ scene: { ...scene, ...patch } })

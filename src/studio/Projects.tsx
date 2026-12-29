@@ -78,6 +78,7 @@ function Options({ project, close, notify, refresh }: DialogProps) {
   const [title, setTitle] = useState(project.title)
   const [error, setError] = useState('')
   const [link, setLink] = useState('')
+  const viewerLink=link.replace('#share=', '?viewer#share=')
   const [progress, setProgress] = useState(0)
   const [busy, setBusy] = useState(false)
 
@@ -142,7 +143,7 @@ function Options({ project, close, notify, refresh }: DialogProps) {
             disabled={busy}
             onClick={() =>
               run(async () => {
-                setLink(await shareProject(project))
+                setLink(await shareProject(project,true))
                 setAction('share')
               })
             }
@@ -232,6 +233,8 @@ function Options({ project, close, notify, refresh }: DialogProps) {
           >
             Copy link
           </button>
+          <p><a href={viewerLink} target="_blank" rel="noopener">Open interactive viewer ↗</a></p>
+          <label>Embed player<input aria-label="Embed player" value={'<iframe title="Souvix Simulate" width="100%" height="620" loading="lazy" src="'+viewerLink+'"></iframe>'} readOnly onFocus={e=>e.target.select()}/></label>
         </>
       )}
       {action === 'html' && (

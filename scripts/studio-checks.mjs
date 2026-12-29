@@ -65,7 +65,7 @@ async function journey(width, height) {
     await screenshot('home')
     await nav('Explore')
     await page.getByRole('heading', { name: 'Explore' }).waitFor()
-    assert.equal(await page.locator('.example').count(), 26)
+    assert.equal(await page.locator('.example').count(), 34)
     await page.getByRole('button', { name: /Flywheel assembly/ }).click()
     await button('Play preview').click()
     await page.waitForFunction(

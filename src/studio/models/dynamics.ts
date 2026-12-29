@@ -90,7 +90,7 @@ const pendulum: Model = {
     equation(f, 'θ″ = −(g/L) sin θ', 'bob')
     equation(f, 'T₀ = 2π√(L/g)    for small angles', 'bob')
     f.description =
-      'The angle is measured from the downward vertical. Potential energy is zero at the lowest point.'
+      'The component of gravity along the arc points toward the lowest point. Tension acts along the string. The angle is measured from the downward vertical and potential energy is zero at the lowest point.'
     return f
   },
 }

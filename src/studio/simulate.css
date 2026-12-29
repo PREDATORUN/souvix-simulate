@@ -899,7 +899,7 @@ h2 {
     border-radius: 18px;
     gap: 8px;
   }
-  .hero .composer-wrap:focus-within textarea,
+  .hero textarea:focus,
   .hero textarea:not(:placeholder-shown) {
     height: 90px;
   }
@@ -995,4 +995,41 @@ h2 {
     transition: none !important;
     scroll-behavior: auto !important;
   }
+}
+.provider,.model-dialog header,.model-dialog .focused{display:flex;gap:7px;align-items:center}
+.provider{font-size:14px;font-weight:680;min-height:38px;color:#493799;background:#f0ecff;border-radius:30px;padding:6px 12px;white-space:nowrap}
+.provider:hover{background:#e3dcff}
+.provider strong{font-size:12px}
+.compact .provider{font-size:12px;padding:6px 9px;min-height:32px}
+.hero .shuffle{margin-right:auto}
+.model-dialog{padding:24px;width:min(460px,94%);border:1px solid var(--line);border-radius:24px;background:var(--paper);color:var(--ink);box-shadow:0 18px 68px #22224529}
+.model-dialog::backdrop{background:#11152260;backdrop-filter:blur(4px)}
+.model-dialog header{margin-bottom:18px}
+.model-dialog header button{margin-left:auto}
+.model-dialog label{display:grid;gap:5px;margin:12px 0;font-weight:700}
+.model-dialog input,.model-dialog select{max-width:100%;background:var(--canvas)}
+.model-dialog p,.proposal p{margin:10px 0;color:var(--muted);font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.model-dialog .pill:not(.primary){background:var(--tint);color:var(--purple)}
+.model-dialog footer{display:flex;justify-content:flex-end;margin-top:15px}
+.proposal pre{font:12px/1.5 monospace;max-height:170px;overflow:auto}
+.proposal button{display:inline-block;margin-right:16px}
+@media(max-width:1100px){.compact .provider span{display:none}}
+@media(max-width:960px){
+.hero .provider{font-size:12px;gap:3px;padding:6px 9px}
+.hero .shuffle{font-size:0;gap:0;padding:8px;min-height:34px}
+.hero .composer{column-gap:5px}
+.hero .provider{padding:6px 8px}
+.hero .generate{font-size:13px;min-height:38px;padding:9px 11px}
+.hero .generate svg:first-child{display:none}
+.hero .provider strong{font-size:11px}
+.compact .provider strong{max-width:68px;overflow:hidden;text-overflow:ellipsis}
+}
+@media(max-width:400px){.hero .provider:has(strong) span{display:none}}
+
+.explore-title{flex-wrap:wrap}
+@media(max-width:380px){
+.hero .provider>svg:first-child{display:none}
+.hero .provider{max-width:40%;font-size:11px}
+.hero .generate{gap:3px;padding:9px}
+.hero .provider strong{overflow:hidden;text-overflow:ellipsis}
 }

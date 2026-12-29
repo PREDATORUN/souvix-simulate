@@ -11,6 +11,8 @@ import {
 } from 'react'
 import { CircleHelp, Compass, FolderClosed, House, MonitorPlay, Moon, Settings2, Sun, X } from 'lucide-react'
 import Home from './Home'
+import ModelSettings from './ModelSettings'
+import {readConfig} from './inference'
 import { newProject, validateProject, type Project } from './project'
 import { listProjects, saveProject, readFile, readShare } from './storage'
 import '@fontsource-variable/urbanist'
@@ -92,6 +94,7 @@ function preferences(): Preferences {
   }
 }
 function Settings({ prefs, update }: { prefs: Preferences; update: (patch: Partial<Preferences>) => void }) {
+  const [modelSettings,showModelSettings]=useState(false)
   const [address, setAddress] = useState(prefs.website),
     [message, setMessage] = useState('')
   return (
@@ -128,9 +131,15 @@ function Settings({ prefs, update }: { prefs: Preferences; update: (patch: Parti
         </p>
       </section>
       <section>
-        <h2>Video watermark</h2>
+        <h2>Reality Compiler</h2>
+        <p>Use the local compiler offline or connect an on-device model, Ollama or llama.cpp. You can also switch providers beside the prompt.</p>
+        <button className="pill primary" onClick={()=>showModelSettings(true)}>AI settings</button>
+        {modelSettings&&<ModelSettings config={readConfig()} close={()=>showModelSettings(false)}/>}
+      </section>
+      <section>
+        <h2>Export watermark</h2>
         <p>
-          Every exported video includes SOUVIX SIMULATE. Add the verified official website before public
+          Every exported image and video includes SOUVIX SIMULATE. Add the verified official website before public
           release. This setting stays in this browser.
         </p>
         <form

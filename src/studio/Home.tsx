@@ -34,7 +34,7 @@ export default function Home({
             className="planet"
             title="Open the planetary system"
             aria-label="Open planetary system"
-            onClick={() => open(newProject(makeScene('planets')))}
+            onClick={() => open(newProject(makeScene('gravity-system')))}
           >
             <Art kind="saturn" />
           </button>

@@ -1,3 +1,4 @@
+import {landscape} from './landscape'
 import { emptyPlan, experimentPlan, plannedNode, type PlannedNode, type ScenePlan } from './planning'
 import { modelFor } from './science'
 import type { Project } from './project'
@@ -6,7 +7,7 @@ import { sampleSurface } from './formula'
 import type { Geometry } from './composition'
 
 const paints = ['#547bde', '#e78340', '#26a596', '#a46bd8', '#e6b73e', '#e66584']
-const colors: Record<string, string> = {
+export const colors: Record<string, string> = {
   red: '#de4f59', blue: '#3c79e3', green: '#30a773', yellow: '#f2c34d', orange: '#ea8240',
   purple: '#9068db', pink: '#e673a0', white: '#eef3fd', black: '#303748', silver: '#aebdce',
   golden: '#d4a63f', gold: '#d4a63f', stone: '#8b9199', copper: '#b86b42', grey: '#8793a3', gray: '#8793a3',
@@ -319,12 +320,23 @@ export function localPlan(raw: string, current?: Project, selected = ''): SceneP
       if (plan.animation || plan.duration || plan.style || plan.overlays.length) return plan
     }
   }
+  if(!current && /pendulum/.test(text) && /different gravit|gravities|earth.*moon|moon.*earth/.test(text)){
+    const values=measurements(text, /([\d.]+)\s*m\/s(?:²|2|\^2)/g)
+    const lengths=measurements(text,/([\d.]+)\s*m\b(?!\/)/g)
+    const fields=values.length>=2?values:[9.81,1.62]
+    plan.title='Pendulums under different gravity'
+    plan.duration=8
+    plan.experiments=fields.map((g,i)=>experimentPlan(uid(),'pendulum',g+' m/s²',{g,length:lengths[0]??1},[(i-(fields.length-1)/2)*4,0,0],paints[i%paints.length]))
+    plan.overlays.push({key:'graph',visible:true})
+    return plan
+  }
   if (comparison(text,plan,current)) {
     cameraAndPresentation(text,plan,current)
     // Explicit requests take precedence, including duration and camera motion.
     return plan
   }
   if (current && !/^(add|create|build|design|make a|show a)/.test(text)) return undefined
+  if (landscape(plan,text)) {cameraAndPresentation(text,plan,current);return plan}
   if (/\bmotor\b/.test(text) && /assembl|explod|internal|3d|cutaway/.test(text)) motor(plan,text)
   else if (/molecul|atoms? and bonds?|\bh2o\b|\bco2\b|\bch4\b/.test(text)) molecule(plan,text)
   else {

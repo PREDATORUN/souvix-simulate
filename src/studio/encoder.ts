@@ -123,6 +123,7 @@ export async function encode(
     signal.throwIfAborted()
     if (format === 'png') {
       renderer.draw(project, time)
+      watermark(canvas, website)
       return await encodePng(canvas)
     }
 

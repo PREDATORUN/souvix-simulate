@@ -143,26 +143,50 @@ export function downloadProject(project: Project) {
 const sharePrefix = '#share='
 const linkLimit = 12000
 
-export async function shareProject(project: Project): Promise<string> {
+export async function shareProject(project: Project, compress = false): Promise<string> {
   // The URL fragment stays out of HTTP requests. It is readable by recipients.
   const safe = validateProject({ ...project, id: 'shared', updated: 0, reference: '' })
-  const bytes = new TextEncoder().encode(JSON.stringify(safe))
+  let bytes = new TextEncoder().encode(JSON.stringify(safe))
+  let marker = ''
+  if (compress && bytes.length > 9000 && typeof CompressionStream !== 'undefined' && bytes.length <= 512000) {
+    const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream('gzip'))
+    bytes = new Uint8Array(await new Response(stream).arrayBuffer())
+    marker = 'z.'
+  }
   if (bytes.length > (linkLimit * 3) / 4)
     throw Error('This project is too large for a share link. Download JSON instead.')
   const payload = btoa(String.fromCharCode(...bytes))
     .replaceAll('+', '-')
     .replaceAll('/', '_')
     .replace(/=+$/, '')
-  return location.origin + location.pathname + sharePrefix + payload
+  return location.origin + location.pathname + sharePrefix + marker + payload
 }
 
 export async function readShare(hash: string): Promise<Project> {
   try {
-    const payload = hash.slice(sharePrefix.length)
+    const compressed = hash.startsWith(sharePrefix + 'z.')
+    const payload = hash.slice(sharePrefix.length + (compressed ? 2 : 0))
     if (!hash.startsWith(sharePrefix) || payload.length > linkLimit || !/^[\w-]+$/.test(payload))
       throw Error()
     const raw = atob(payload.replaceAll('-', '+').replaceAll('_', '/'))
-    const bytes = Uint8Array.from(raw, (c) => c.charCodeAt(0))
+    let bytes = Uint8Array.from(raw, (c) => c.charCodeAt(0))
+    if (compressed) {
+      const reader = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')).getReader()
+      const output = new Uint8Array(512000)
+      let n = 0
+      try {
+        while (true) {
+          const { value, done } = await reader.read()
+          if (done) break
+          if (n + value.length > output.length) throw Error()
+          output.set(value, n)
+          n += value.length
+        }
+      } finally {
+        await reader.cancel()
+      }
+      bytes = output.slice(0, n)
+    }
     const project = importProject(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)))
     if (project.reference) throw Error()
     return project

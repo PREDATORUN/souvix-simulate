@@ -324,7 +324,7 @@ export default function Studio({ project: p, persist, open, status, quality, web
   }
   useEffect(() => {
     function key(e: KeyboardEvent) {
-      if (exporting || e.defaultPrevented || e.altKey) return
+      if (exporting || (e.target as Element)?.closest?.('dialog') || e.defaultPrevented || e.altKey) return
       if (e.key === 'Escape') {
         if (menu) showMenu(false)
         else if (sheet) setSheet(undefined)
@@ -736,7 +736,7 @@ export default function Studio({ project: p, persist, open, status, quality, web
               </button>
             )}
           </div>
-          {!focus && <Composer project={p.version === 2 ? p : current} selected={selected} apply={apply} />}
+          {!focus && <Composer time={time} project={p.version === 2 ? p : current} selected={selected} apply={apply} />}
           <Timeline clock={clock} current={current} change={change} focus={focus} />
         </main>
         <aside className="dock properties" hidden={!panelOpen('right')} aria-label="Inspector panel">

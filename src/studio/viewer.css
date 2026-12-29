@@ -1,0 +1,98 @@
+.viewer {
+  width: min(95%, 960px);
+  margin: auto;
+  padding: 20px 0 36px;
+  overflow-wrap: anywhere;
+}
+.viewer header,
+.viewer header a,
+.viewer .controls,
+.viewer label,
+.viewer .readings {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.viewer header {
+  justify-content: space-between;
+}
+.viewer header a {
+  font-size: 18px;
+  font-weight: 780;
+  letter-spacing: -0.5px;
+  gap: 8px;
+}
+.viewer header img {
+  width: 30px;
+}
+.viewer h1,
+.catalog h1 {
+  font-size: clamp(24px, 4vw, 40px);
+  margin: 18px 0;
+}
+.viewer canvas {
+  display: block;
+  width: 100%;
+  border-radius: 22px;
+  max-height: 64svh;
+  object-fit: contain;
+}
+.viewer .controls {
+  margin: 10px 0;
+}
+.viewer input[type='range'] {
+  flex: 1;
+}
+.viewer label input {
+  width: 140px;
+}
+.viewer h2 {
+  font-size: 19px;
+  margin: 18px 0 8px;
+}
+.viewer p,
+.catalog p {
+  color: var(--muted);
+  margin: 6px 0;
+}
+.viewer .readings {
+  flex-wrap: wrap;
+  font-size: 14px;
+  margin: 14px 0;
+}
+.viewer .readings span {
+  background: var(--paper);
+  padding: 9px 14px;
+  border-radius: 14px;
+}
+.viewer .equation {
+  font:
+    18px 'STIX Two Math',
+    serif;
+  color: var(--purple);
+}
+.catalog {
+  padding: 25px 0;
+}
+.catalog a:not(.pill) {
+  display: block;
+  padding: 16px;
+  background: var(--paper);
+  margin-bottom: 8px;
+  border-radius: 18px;
+}
+.catalog a:hover {
+  background: var(--tint);
+}
+@media (max-height: 600px) {
+  .viewer {
+    padding: 5px 0;
+  }
+  .viewer h1 {
+    font-size: 18px;
+    margin: 4px 0;
+  }
+  .viewer canvas {
+    max-height: calc(100svh - 145px);
+  }
+}

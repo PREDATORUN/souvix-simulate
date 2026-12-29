@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowUp, Shuffle, Sparkles } from 'lucide-react'
+import { ArrowUp, Shuffle, Sparkles, Cpu, ChevronDown } from 'lucide-react'
 import { Clarify } from './compiler'
-import { modelAvailability, prepareBrowserModel, generatePrompt } from './planner-provider'
+import { modelAvailability, browserPlanner, interpret, type Result } from './planner-provider'
+import { readConfig, listModels, serverPlanner } from './inference'
+import ModelSettings from './ModelSettings'
 import type { Project } from './project'
 
 const examples = [
@@ -17,9 +19,11 @@ const examples = [
 ]
 export default function Composer({
   project,
+  time = 0,
   selected,
   apply,
 }: {
+  time?: number
   project?: Project
   selected?: string
   apply: (project: Project) => void
@@ -28,23 +32,46 @@ export default function Composer({
     [busy, setBusy] = useState(false),
     [issue, setIssue] = useState<Clarify>()
   const ref = useRef<HTMLTextAreaElement>(null)
-  const [availability, setAvailability] = useState('unavailable')
-  const [preferModel,setPreferModel]=useState(false)
-  const [download,setDownload]=useState<number>()
-  const downloadController=useRef<AbortController | undefined>(undefined)
-  useEffect(() => { void modelAvailability().then(setAvailability);return ()=>downloadController.current?.abort() }, [])
-  async function enableModel(){
-    const controller=new AbortController()
-    downloadController.current=controller
-    setDownload(0)
-    try{
-      await prepareBrowserModel(setDownload,controller.signal)
-      setAvailability(await modelAvailability())
-      setPreferModel(true)
-    } catch(error){
-      if(!controller.signal.aborted)setIssue(new Clarify('On-device model setup failed. Local generation is still available.'))
-    } finally {setDownload(undefined);downloadController.current=undefined}
-  }
+  const [config, setConfig] = useState(readConfig)
+  const [settings, showSettings] = useState(false)
+  const [status, report] = useState('')
+  const [review, propose] = useState<Result>()
+  const task = useRef<AbortController | null>(null)
+  const remote = config.kind === 'llama' || config.kind === 'ollama'
+  const providerName =
+    config.kind === 'local'
+      ? 'Local compiler'
+      : config.kind === 'browser'
+        ? 'Browser AI'
+        : config.kind === 'llama'
+          ? 'llama.cpp'
+          : 'Ollama'
+  useEffect(() => {
+    const controller = new AbortController()
+    if (config.kind === 'local') report('')
+    else {
+      report('Checking…')
+      const test = remote
+        ? listModels(config, controller.signal).then((names) => names.includes(config.model))
+        : modelAvailability().then((a) => a === 'available')
+      const show = (ok: boolean) => {
+        if (!controller.signal.aborted) report(ok ? 'Connected' : 'Unavailable')
+      }
+      void test.then(show, () => show(false))
+    }
+    const timeout = setTimeout(() => {
+      controller.abort()
+      if (config.kind !== 'local') report((old) => (old === 'Checking…' ? 'Unavailable' : old))
+    }, 8000)
+    return () => {
+      clearTimeout(timeout)
+      controller.abort()
+    }
+  }, [config, remote])
+  useEffect(() => {
+    propose(undefined)
+    return () => task.current?.abort()
+  }, [project?.id, project?.updated])
   async function run(value: string) {
     if (busy) return
     if (!value.trim()) {
@@ -53,30 +80,41 @@ export default function Composer({
       return
     }
     setBusy(true)
+    setIssue(undefined)
+    propose(undefined)
+    const controller = new AbortController()
+    task.current = controller
     try {
-      let result: Project
-      try {
-        result = await generatePrompt(value, project, selected, undefined, preferModel)
-      } catch (e) {
-        if (
-          project?.scene ||
-          (project && /^(move|rotate|make|paint|color|set)\b/i.test(value.trim())) ||
-          !/\b(?:chairs?|room|bedroom|office|desk|table|spheres?|cubes?|cylinders?|boxes|wall|bed)\b/i.test(
-            value,
-          ) ||
-          /force|motion|colli|friction|gravity|\d\s*kg/i.test(value)
-        )
-          throw e
-        const { compileVisual } = await import('./bridge')
-        result = compileVisual(value)
+      const provider = remote
+        ? serverPlanner(config)
+        : config.kind === 'browser'
+          ? await browserPlanner()
+          : undefined
+      const result = await interpret(value, {
+        project,
+        selected,
+        time,
+        signal: controller.signal,
+        provider,
+        progress: report,
+        unavailable: !provider && config.kind === 'browser' ? 'Browser AI unavailable' : undefined,
+      })
+      controller.signal.throwIfAborted()
+      if (config.kind !== 'local' || result.answer) {
+        propose(result)
+        report(result.source === 'AI' ? 'Connected' : result.reason ? 'Fallback' : '')
+      } else if (result.project) {
+        apply(result.project)
+        setText('')
       }
-      apply(result)
-      setText('')
-      setIssue(undefined)
     } catch (e) {
-      setIssue(
-        e instanceof Clarify ? e : new Clarify(e instanceof Error ? e.message : 'Check the model and units.'),
-      )
+      if (!controller.signal.aborted)
+        setIssue(
+          e instanceof Clarify
+            ? e
+            : new Clarify(e instanceof Error ? e.message : 'Check the model and units.'),
+        )
+      if (config.kind !== 'local') report(controller.signal.aborted ? 'Cancelled' : 'Check request')
     } finally {
       setBusy(false)
     }
@@ -92,6 +130,7 @@ export default function Composer({
       >
         <textarea
           ref={ref}
+          disabled={busy}
           rows={project ? 1 : 2}
           maxLength={800}
           aria-label={project ? 'Edit with a prompt' : 'What do you want to simulate?'}
@@ -100,6 +139,7 @@ export default function Composer({
           }
           value={text}
           onChange={(e) => {
+            propose(undefined)
             setText(e.target.value)
             setIssue(undefined)
           }}
@@ -110,12 +150,31 @@ export default function Composer({
             }
           }}
         />
-        {!project && (
+        {busy ? (
+          <button className="provider" type="button" onClick={() => task.current?.abort()}>
+            {status || 'Working…'} · Cancel
+          </button>
+        ) : (
+          <button
+            className="provider"
+            type="button"
+            aria-label="AI settings"
+            title={providerName + ' ' + status}
+            onClick={() => showSettings(true)}
+          >
+            <Cpu size={16} />
+            <span>{providerName}</span>
+            {status && <strong>{status}</strong>}
+            <ChevronDown size={14} />
+          </button>
+        )}
+        {!project && !busy && (
           <button
             className="shuffle"
             type="button"
             onClick={() => {
               const choices = examples.filter((e) => e !== text)
+              propose(undefined)
               setText(choices[Math.floor(Math.random() * choices.length)])
               setIssue(undefined)
               ref.current?.focus()
@@ -133,13 +192,70 @@ export default function Composer({
           <ArrowUp size={19} />
         </button>
       </form>
-      <div className="planner-status">
-        {!project && <small>{availability==='available'?'Local compiler · on-device AI available':'Local compiler · geometry, relationships and supported experiments'}</small>}
-        {availability==='available' && <label><input type="checkbox" checked={preferModel} onChange={e=>setPreferModel(e.target.checked)}/> Use on-device AI</label>}
-        {!project && (availability==='downloadable'||availability==='downloading') && download===undefined &&
-          <button type="button" onClick={()=>void enableModel()}>Enable browser AI (model download)</button>}
-        {download!==undefined && <><small>Preparing model {Math.round(download*100)}%</small><button type="button" onClick={()=>downloadController.current?.abort()}>Cancel</button></>}
-      </div>
+      {settings && (
+        <ModelSettings
+          config={config}
+          close={(next) => {
+            showSettings(false)
+            if (next) {
+              setConfig(next)
+              propose(undefined)
+            }
+          }}
+        />
+      )}
+      {review && (
+        <div className="issue proposal" role="region" aria-label="Review result">
+          <strong>
+            {review.source}
+            {review.source === 'AI' ? ' · Check the interpretation' : ''}
+          </strong>
+          {review.reason && <p>AI failed · {review.reason}</p>}
+          {review.answer && <p>{review.answer}</p>}
+          {review.project && (
+            <>
+              <p>
+                {review.project.title} · {review.project.objects.length} visual objects ·{' '}
+                {review.project.duration} s
+              </p>
+              {[
+                review.project.scene,
+                ...(review.project.composition?.experiments.map((e) => e.scene) ?? []),
+              ].map(
+                (s) =>
+                  s && (
+                    <p key={s.id}>
+                      {s.title} ·{' '}
+                      {Object.entries(s.parameters)
+                        .map(([k, v]) => k + ' = ' + v)
+                        .join(', ')}
+                    </p>
+                  ),
+              )}
+              <details>
+                <summary>Review scene data</summary>
+                <pre>
+                  {JSON.stringify(
+                    { ...review.project, reference: undefined, keys: review.project.keys.length },
+                    null,
+                    2,
+                  )}
+                </pre>
+              </details>
+              <button
+                onClick={() => {
+                  apply(review.project!)
+                  propose(undefined)
+                  setText('')
+                }}
+              >
+                Apply scene
+              </button>
+            </>
+          )}
+          <button onClick={() => propose(undefined)}>Dismiss</button>
+        </div>
+      )}
       {issue && (
         <div className="issue" role="alert">
           {issue.message}

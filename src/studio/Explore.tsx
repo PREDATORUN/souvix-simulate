@@ -22,11 +22,13 @@ function example(id: string) {
 
 function Preview({ project, live = false }: { project: Project; live?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null)
+  const viewer=useRef<ReturnType<typeof createRenderer>|null>(null)
   const [play, setPlay] = useState(false)
   const [t, seek] = useState(0)
   useEffect(() => {
     const canvas = ref.current!
     const renderer = createRenderer(canvas)
+    viewer.current=renderer
     let frame = 0,
       start = 0
     function tick(now: number) {
@@ -52,15 +54,14 @@ function Preview({ project, live = false }: { project: Project; live?: boolean }
       observer.disconnect()
       cancelAnimationFrame(frame)
       renderer.dispose()
+      viewer.current=null
     }
   }, [project, play, live])
   useEffect(() => {
     if (live) {
-      const renderer = createRenderer(ref.current!)
-      renderer.draw(project, t)
-      renderer.dispose()
+      viewer.current?.draw(project,t)
     }
-  }, [project, t, live])
+  }, [project, t, live,play])
   return (
     <>
       <canvas
@@ -159,6 +160,7 @@ function Demo({ id, open, close }: Open & { id: string; close: () => void }) {
       {model ? (
         <>
           <p>{model.summary}</p>
+          <a className="pill" href={'/simulations/'+model.id+'/'}>Open interactive page <ArrowUpRight size={16}/></a>
           <strong>Assumptions</strong>
           {model.assumptions.map((a) => (
             <p key={a}>{a}</p>
@@ -233,7 +235,7 @@ export default function Explore({ open }: Open) {
   return (
     <main className="page explore">
       <div className="explore-title">
-        <h1>Explore</h1>
+        <h1>Explore</h1><a href="/simulations/" className="pill">Simulation library <ArrowUpRight size={16}/></a>
         <label>
           <Search size={18} />
           <input

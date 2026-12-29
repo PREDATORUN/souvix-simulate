@@ -46,8 +46,9 @@ export function overlays(
     occupied.push(rect)
     return path
   }
-  if(p.version===2){
-    const kind=p.scene || p.composition?.experiments.length
+  const numerical=[p.scene?.model,...p.composition?.experiments.map(e=>e.scene.model)??[]].some(m=>m==='disks'||m==='gravity-system')
+  if(p.version===2 || numerical){
+    const kind=numerical?'Numerical approximation':p.scene || p.composition?.experiments.length
       ? (p.objects.length?'Computed experiments · illustrative geometry':'Computed experiment'+((p.composition?.experiments.length??0)>1?'s':''))
       : 'Conceptual illustration'
     ctx.font='700 11px '+font
@@ -93,7 +94,7 @@ export function overlays(
     }
     const w = Math.min(limit, Math.max(...rows.map((r) => ctx.measureText(r).width))) + 28
     const x = (width - w - (p.show.axes ? 88 : 0)) / 2,
-      y = height * 0.04
+      y = height * 0.04 + (p.version===2 || numerical ? 28:0)
     card({ x, y, w, h: rows.length * 22 + 14 })
     ctx.fillStyle = ink
     rows.forEach((row, i) => ctx.fillText(row, x + w / 2, y + 20 + i * 22, w - 28))

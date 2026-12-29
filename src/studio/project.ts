@@ -30,7 +30,7 @@ const manual = pose.extend({
   parentId: id.optional(),
   geometry: geometrySchema.optional(),
   opacity: bounded(0.05, 1).optional(),
-  texture: z.enum(['checker','stripes']).optional(),
+  texture: z.enum(['checker','stripes','marble']).optional(),
   label: z.boolean().optional(),
 })
 const presentation = z.strictObject({

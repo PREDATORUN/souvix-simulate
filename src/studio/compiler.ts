@@ -12,6 +12,19 @@ export class Clarify extends Error {
     super(message)
   }
 }
+const extended: [RegExp, string][] = [
+  [
+    /interacting planets|three[- ]body|(?:planet|solar).*?(?:interact|gravit|mutual)|mutual gravitation/,
+    'gravity-system',
+  ],
+  [/suspension bridge|suspended bridge/, 'bridge'],
+  [/\bgears?\b|geartrain/, 'gears'],
+  [/pipe flow|poiseuille|pipe.*(?:flow|fluid|water)|(?:flow|fluid|water).*pipe/, 'pipe'],
+  [/cooling|heat exchange/, 'cooling'],
+  [/first.order reaction|chemical reaction|reaction kinetics/, 'reaction'],
+  [/stacked blocks|friction between .*blocks/, 'stack'],
+  [/rigid (?:body|dis[ck])|disk collisions|bouncing dis[ck]s/, 'disks'],
+]
 const models: [RegExp, string][] = [
   [/atwood|pulley|hanging masses/, 'atwood'],
   [/colli(?:de|sion)|inelastic|elastic impact/, 'collision'],
@@ -55,6 +68,14 @@ const models: [RegExp, string][] = [
   ],
 ]
 const aliases: Record<string, string[]> = {
+  pressure: ['pressure'],
+  mu: ['coefficient of friction'],
+  count: ['number of gears'],
+  load: ['load'],
+  initial: ['temperature', 'concentration'],
+  ambient: ['ambient'],
+  viscosity: ['viscosity'],
+  density: ['density'],
   v0: ['initial velocity', 'speed', 'velocity'],
   vA: ['velocity a', 'speed a'],
   vB: ['velocity b', 'speed b'],
@@ -128,8 +149,8 @@ export function convert(value: number, from: string, to: string) {
     throw new Clarify('Expected ' + (to || 'a dimensionless value') + ' here. Check the units.')
   return (value * a[1]) / b[1]
 }
-const numberWithUnit =
-  /(?<![\w.])([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?)(?:[ -]?(m\/s(?:²|\^2|2)?|km\/h|cm\/s|n\/m|rad\/s|n·m|degrees?|deg|rad|kg|km|cm|mm|nm|au|khz|hz|ohms?|[μµu]c|[nmvgcaω])(?![a-z])|\s*(°))?/gi
+export const numberWithUnit =
+  /(?<![\w.])([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?)(?:[ -]?(m\/s(?:²|\^2|2)?|km\/h|cm\/s|n\/m|rad\/s|n·m|rpm|pa·s|pa|kg\/m³|mol\/m³|°c|degrees?|deg|rad|kg|km|cm|mm|nm|au|khz|hz|ohms?|[μµu]c|[nmvgcaω])(?![a-z])|\s*(°))?/gi
 function readParameters(text: string, s: ScienceScene, selected: string) {
   const params = [...modelFor(s.model).parameters]
   if (s.model === 'motion')
@@ -219,15 +240,21 @@ export function compileScience(raw: string, current?: ScienceScene, selected = '
     .replace(/\bcentimet(?:er|re)s?\b/g, 'cm')
     .replace(/\bkilomet(?:er|re)s?\b/g, 'km')
     .replace(/\b(?:microcoulombs?|µc)\b/g, 'μc')
+  const specialized = extended.find(([pattern]) => pattern.test(text))?.[1]
+  if (/turbulen/.test(text)) throw new Clarify('The pipe solver supports laminar flow only.')
   if (
-    /double pendulum|chaotic|air resistance|\bdrag\b|three[- ]body|quantum|relativistic|fluid|double pulley|damped|magnetic monopole/.test(
+    /double pendulum|chaotic|air resistance|\bdrag\b|quantum|relativistic|double pulley|damped|magnetic monopole/.test(
       text,
     )
   )
     throw new Clarify('That model is outside the available solvers. Explore lists the supported assumptions.')
   if (/(?:two|2) (?:masses|blocks).*rope/.test(text) && !/pulley|atwood/.test(text))
     throw new Clarify('Which connection do you mean?', ['Atwood machine', 'Two blocks in contact'])
-  const matches = models.filter(([pattern]) => pattern.test(text)).map(([, id]) => id)
+  if (!specialized && /fluid|three.body/.test(text))
+    throw new Clarify('Choose a laminar pipe or interacting planets.')
+  const matches = specialized
+    ? [specialized]
+    : models.filter(([pattern]) => pattern.test(text)).map(([, id]) => id)
   // A more specific phrase may contain the name of a more general model.
   const candidates = matches.filter((id) => {
     if (id === 'circular' && matches.includes('orbit')) return false
@@ -275,7 +302,18 @@ export function compileScience(raw: string, current?: ScienceScene, selected = '
     ])
   const s = editing ? structuredClone(current) : makeScene(found!)
   const p = s.parameters
-  const used = readParameters(text, s, selected)
+  const quantities =
+    s.model === 'gears'
+      ? text.replace(
+          /\b(two|three|four|five|\d+) (?:interconnected |meshing |connected )?gears?\b/g,
+          (_, n) =>
+            'gear count ' +
+            (['two', 'three', 'four', 'five'].includes(n)
+              ? ['two', 'three', 'four', 'five'].indexOf(n) + 2
+              : n),
+        )
+      : text
+  const used = readParameters(quantities, s, selected)
   const has = (re: RegExp) => re.test(text)
   switch (s.model) {
     case 'motion': {
@@ -394,7 +432,11 @@ function reviseObject(text: string, project: Project, selected: string): Project
   const [, action, subject, tail] = match
   const shape = subject === 'cube' ? 'box' : subject === 'ball' ? 'sphere' : subject
   const useSelection = /^(it|selection|selected object)$/.test(shape)
-  const targets = project.objects.filter((o) => (useSelection ? o.id === selected : (o.geometry?.kind === 'primitive' ? o.geometry.shape : o.geometry ? '' : o.shape) === shape))
+  const targets = project.objects.filter((o) =>
+    useSelection
+      ? o.id === selected
+      : (o.geometry?.kind === 'primitive' ? o.geometry.shape : o.geometry ? '' : o.shape) === shape,
+  )
   const target = targets.length === 1 ? targets[0] : targets.find((o) => o.id === selected)
   if (!target)
     throw new Clarify(
@@ -468,26 +510,112 @@ function compileLegacyPrompt(text: string, current?: Project, selected = '') {
 // existing validated solvers. A simple model or object retains the old entry point.
 export function compilePrompt(text: string, current?: Project, selected = ''): Project {
   if (!text.trim() || text.length > 800) throw new Clarify('Describe a scene in 800 characters or fewer.')
-  const context = current && (current.scene || current.objects.length || current.composition?.experiments.length) ? current : undefined
-  const simple = /^(?:add |create |draw |make )?(?:a |an )?(?:(?:red|green|blue|purple|yellow|orange) )?(?:cube|box|cylinder|ring|sphere|ball)\.?$/i.test(text.trim())
+  const clauses = text.trim().split(/(?:;|,?\s+(?:and\s+)?then)\s+/i)
+  if (clauses.length > 1) {
+    if (clauses.length > 8) throw new Clarify('Use at most eight instructions per request.')
+    let next = current
+    for (const clause of clauses) {
+      const change = compilePrompt(clause, next, selected)
+      if (next && next.id !== change.id)
+        throw new Clarify('Use “add” for another experiment in this project.')
+      next = change
+    }
+    return validateProject(next)
+  }
+  if (current) {
+    const plan = emptyPlan()
+    const q = current.scene?.parameters
+    if (current.scene?.model === 'gears' && /add (?:another |a |one )?gear/i.test(text)) {
+      const teeth = text.match(/(\d+)\s*(?:teeth|tooth)/i)
+      const count = q!.count + 1
+      if (count > 5) throw new Clarify('A train supports up to five gears.')
+      plan.edits.push({
+        id: 'primary',
+        parameters: { count, ...(teeth ? { ['teeth' + count]: Number(teeth[1]) } : {}) },
+      })
+    }
+    if (
+      current.scene?.model === 'gravity-system' &&
+      /(?:twice|double|half|triple)/i.test(text) &&
+      /planet/i.test(text)
+    ) {
+      const key = /second|outer/i.test(text) ? 'massB' : /first|inner/i.test(text) ? 'massA' : undefined
+      if (!key) throw new Clarify('Choose the inner or outer planet.')
+      plan.edits.push({
+        id: 'primary',
+        parameters: { [key]: q![key] * (/half/i.test(text) ? 0.5 : /triple/i.test(text) ? 3 : 2) },
+      })
+    }
+    if (current.scene?.model === 'stack' && /(?:increase|decrease).*friction/i.test(text)) {
+      const factor =
+        1 + ((/increase/i.test(text) ? 1 : -1) * Number(text.match(/(\d+(?:\.\d+)?)\s*%/)?.[1] ?? 10)) / 100
+      plan.edits.push({ id: 'primary', parameters: { muS: q!.muS * factor, muK: q!.muK * factor } })
+    }
+    if (/floor.*marble/i.test(text)) {
+      const floors = current.objects.filter((o) => /floor/i.test(o.name))
+      if (floors.length !== 1) throw new Clarify('Choose a scene with one floor.')
+      plan.edits.push({ id: floors[0].id, color: '#efecea', texture: 'marble', material: 'matte' })
+    }
+    const angle = /camera.*?(yaw|pitch|angle|zoom)\s*(?:to|by|=)?\s*(-?[\d.]+)/i.exec(text)
+    if (angle) {
+      const key =
+        angle[1].toLowerCase() === 'pitch' ? 'pitch' : angle[1].toLowerCase() === 'zoom' ? 'zoom' : 'yaw'
+      plan.camera = {
+        [key]:
+          (/\bby\b/i.test(text) ? current.camera[key] : 0) +
+          Number(angle[2]) * (key === 'zoom' ? 1 : Math.PI / 180),
+      }
+      plan.view = '3D'
+    }
+    if (plan.edits.length || plan.camera) return applyPlan(plan, current)
+  }
+  const context =
+    current && (current.scene || current.objects.length || current.composition?.experiments.length)
+      ? current
+      : undefined
+  const simple =
+    /^(?:add |create |draw |make )?(?:a |an )?(?:(?:red|green|blue|purple|yellow|orange) )?(?:cube|box|cylinder|ring|sphere|ball)\.?$/i.test(
+      text.trim(),
+    )
   if (simple) return compileLegacyPrompt(text, current, selected)
   if (context) {
     const revised = reviseObject(text, context, selected)
     if (revised) {
-      if(context.version===2 && context.keys.length){
-        revised.keys=context.keys.map(k=>({...k,poses:Object.fromEntries(Object.entries(k.poses).map(([id,pose])=>{
-          const before=context.objects.find(o=>o.id===id),after=revised.objects.find(o=>o.id===id)
-          if(!before||!after)return [id,pose]
-          return [id,{...pose,color:before.color===after.color?pose.color:after.color,
-            position:pose.position.map((n,i)=>n+after.position[i]-before.position[i]) as ManualObject['position'],
-            rotation:pose.rotation.map((n,i)=>n+after.rotation[i]-before.rotation[i]) as ManualObject['rotation']}]
-        }))}))
+      if (context.version === 2 && context.keys.length) {
+        revised.keys = context.keys.map((k) => ({
+          ...k,
+          poses: Object.fromEntries(
+            Object.entries(k.poses).map(([id, pose]) => {
+              const before = context.objects.find((o) => o.id === id),
+                after = revised.objects.find((o) => o.id === id)
+              if (!before || !after) return [id, pose]
+              return [
+                id,
+                {
+                  ...pose,
+                  color: before.color === after.color ? pose.color : after.color,
+                  position: pose.position.map(
+                    (n, i) => n + after.position[i] - before.position[i],
+                  ) as ManualObject['position'],
+                  rotation: pose.rotation.map(
+                    (n, i) => n + after.rotation[i] - before.rotation[i],
+                  ) as ManualObject['rotation'],
+                },
+              ]
+            }),
+          ),
+        }))
       }
       return validateProject(revised)
     }
   }
-  const compound = /compare|different lengths|different angles|interference|\b(?:two|three|multiple|another) pendulums?\b|earth.*moon|moon.*earth|motor|molecul|atoms? and bonds?|h2o|co2|ch4|surface.*=|diagram|flowchart|spiral|\barch\b|\b(?:cinematic|blueprint|monochrome|pastel|laboratory)\b|camera.*(?:orbit|mov)|assembl|\d+\s*-?\s*seconds?/i
-  if (compound.test(text) || context?.composition) {
+  const compound =
+    /terrain|pavilion|courtyard|atrium|hills?|mountain|landscape|pendulum.*(?:gravities|different gravit|earth.*moon)|compare|different lengths|different angles|interference|\b(?:two|three|multiple|another) pendulums?\b|earth.*moon|moon.*earth|motor|molecul|atoms? and bonds?|h2o|co2|ch4|surface.*=|diagram|flowchart|spiral|\barch\b|\b(?:cinematic|blueprint|monochrome|pastel|laboratory)\b|camera.*(?:orbit|mov)|assembl|\d+\s*-?\s*seconds?/i
+  if (
+    compound.test(text) ||
+    (context?.composition &&
+      (!context.scene || context.composition.experiments.length || context.objects.length))
+  ) {
     const plan = localPlan(text, context, selected)
     if (plan) {
       plan.overlays = [...new Map(plan.overlays.map((o) => [o.key, o])).values()]
@@ -500,19 +628,46 @@ export function compilePrompt(text: string, current?: Project, selected = ''): P
       if (context.scene?.model !== scene.model || context.composition?.experiments.length) {
         const plan = emptyPlan()
         plan.promotePrimary = !!context.scene
-        plan.experiments.push(experimentPlan('experiment-'+crypto.randomUUID(),scene.model,scene.title,scene.parameters,[Math.max(0,...(context.composition?.experiments.map(e=>e.offset[0])??[]))+8,0,0],palette[1]))
-        plan.notes.push('Independent scientific component. It shares playback time with the other scene elements.')
-        return applyPlan(plan,current)
+        plan.experiments.push(
+          experimentPlan(
+            'experiment-' + crypto.randomUUID(),
+            scene.model,
+            scene.title,
+            scene.parameters,
+            [Math.max(0, ...(context.composition?.experiments.map((e) => e.offset[0]) ?? [])) + 8, 0, 0],
+            palette[1],
+          ),
+        )
+        plan.notes.push(
+          'Independent scientific component. It shares playback time with the other scene elements.',
+        )
+        return applyPlan(plan, current)
       }
-    } catch { /* Visual additions and invalid requests continue through the other interpreters. */ }
+    } catch {
+      /* Visual additions and invalid requests continue through the other interpreters. */
+    }
   }
   try {
     const p = compileLegacyPrompt(text, current, selected)
+    if (
+      context &&
+      p.id !== context.id &&
+      /^(?:set|increase|decrease|change|make|replace|adjust|double|halve)\b/i.test(text)
+    )
+      throw new Clarify('Name a parameter on the current model. Choose a new project to change solvers.')
     if (p.scene?.model === 'surface' && /cross.section/i.test(text)) {
       p.show.graph = p.show.equations = true
       p.camera.view = '3D'
       p.version = 2
-      p.composition = {version:2,source:'local',experiments:[],coupling:'independent',notes:['Analytic surface sampled into a mesh. The highlighted curve and graph are computed cross sections through the probe coordinate.']}
+      p.composition = {
+        version: 2,
+        source: 'local',
+        experiments: [],
+        coupling: 'independent',
+        notes: [
+          'Analytic surface sampled into a mesh. The highlighted curve and graph are computed cross sections through the probe coordinate.',
+        ],
+      }
     }
     return p
   } catch (error) {
@@ -524,12 +679,27 @@ export function compilePrompt(text: string, current?: Project, selected = ''): P
           const scenes = clauses.map((clause) => compileScience(clause).scene)
           const plan = emptyPlan()
           plan.title = 'Independent experiments'
-          plan.duration = Math.max(...scenes.map((s) => modelFor(s.model).duration / (modelFor(s.model).rate ?? 1)))
-          plan.experiments = scenes.map((s,i) => experimentPlan('experiment-'+i,s.model,s.title,s.parameters,[(i-(scenes.length-1)/2)*8,0,0],palette[i]))
-          plan.notes = ['Each experiment is independently computed. The components do not exchange forces or energy.']
-          plan.overlays.push({key:'graph',visible:true})
+          plan.duration = Math.max(
+            ...scenes.map((s) => modelFor(s.model).duration / (modelFor(s.model).rate ?? 1)),
+          )
+          plan.experiments = scenes.map((s, i) =>
+            experimentPlan(
+              'experiment-' + i,
+              s.model,
+              s.title,
+              s.parameters,
+              [(i - (scenes.length - 1) / 2) * 8, 0, 0],
+              palette[i],
+            ),
+          )
+          plan.notes = [
+            'Each experiment is independently computed. The components do not exchange forces or energy.',
+          ]
+          plan.overlays.push({ key: 'graph', visible: true })
           return applyPlan(plan, current)
-        } catch { /* Retain the original diagnostic if decomposition fails. */ }
+        } catch {
+          /* Retain the original diagnostic if decomposition fails. */
+        }
       }
     }
     const plan = localPlan(text, context, selected)

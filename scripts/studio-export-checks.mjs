@@ -34,13 +34,13 @@ function checkFile(file, width, height, fps) {
   assert.equal(track.height, height)
   if (!fps) {
     assert.equal(track.codec_name, 'png')
-    return
+  } else {
+    assert.equal(Number(track.nb_read_frames), seconds * fps)
+    assert.ok(Math.abs(Number(probe.format.duration) - seconds) < 0.005)
+    assert.equal(track.r_frame_rate, fps + '/1')
+    assert.ok(file.endsWith('mp4') ? track.codec_name === 'h264' : /^vp[89]$/.test(track.codec_name))
   }
-  assert.equal(Number(track.nb_read_frames), seconds * fps)
-  assert.ok(Math.abs(Number(probe.format.duration) - seconds) < 0.005)
-  assert.equal(track.r_frame_rate, fps + '/1')
-  assert.ok(file.endsWith('mp4') ? track.codec_name === 'h264' : /^vp[89]$/.test(track.codec_name))
-
+  const frames = fps ? seconds * fps : 1
   // Inspect every decoded frame at a common scale. The lower-right wordmark
   // has a dark backing, light lettering and the lavender layers. Check visible
   // motion separately, excluding the reserved strip and the player UI.
@@ -53,9 +53,9 @@ function checkFile(file, width, height, fps) {
     { maxBuffer: 100 * 1024 * 1024 },
   )
   const size = w * h * 3
-  assert.equal(pixels.length, size * seconds * fps)
+  assert.equal(pixels.length, size * frames)
   let moved = 0
-  for (let frame = 0; frame < seconds * fps; frame++) {
+  for (let frame = 0; frame < frames; frame++) {
     let dark = 0,
       light = 0,
       lavender = 0
@@ -74,6 +74,7 @@ function checkFile(file, width, height, fps) {
     }
     assert.ok(dark > 3800 && light > 250 && lavender > 40, 'Missing watermark at frame ' + frame)
   }
+  if (!fps) return console.log(file, 'PNG branding verified')
   const lastFrame = pixels.length - size
   for (let i = 0; i < size * 0.88; i += 3) if (Math.abs(pixels[i] - pixels[i + lastFrame]) > 50) moved++
   assert.ok(moved > 100, 'The projectile must visibly advance in the scene.')

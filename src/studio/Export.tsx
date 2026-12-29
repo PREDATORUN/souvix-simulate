@@ -68,7 +68,7 @@ export default function Export({ project, website, time, onClose, onSettings }: 
     const renderer = createRenderer(canvas)
     try {
       renderer.draw(project, time)
-      if (!image) watermark(canvas, website)
+      watermark(canvas, website)
     } catch {
       setError('Preview unavailable. Check the scene or try a different size.')
     } finally {
@@ -209,7 +209,7 @@ export default function Export({ project, website, time, onClose, onSettings }: 
             {support && !support.mp4 && !support.webm
               ? 'Video encoding is unavailable here. Try a smaller size or use a browser with WebCodecs over HTTPS.'
               : image
-                ? 'PNG captures the current frame at the playhead.'
+                ? 'PNG captures the current frame with the SOUVIX SIMULATE watermark.'
                 : 'Video includes the SOUVIX SIMULATE watermark. ' +
                   (website || 'Add a website in Settings before publishing.')}
           </p>
